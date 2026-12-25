@@ -1,0 +1,88 @@
+import Foundation
+
+enum APIError: Error, LocalizedError {
+    case invalidResponse
+    case server(code: String, message: String)
+    case http(Int)
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidResponse: return "Invalid response"
+        case .server(_, let message): return message
+        case .http(let code): return "HTTP \(code)"
+        }
+    }
+}
+
+struct APIEnvelope<T: Decodable>: Decodable {
+    let data: T
+}
+
+struct APIFailure: Decodable {
+    let code: String
+    let message: String
+}
+
+final class APIClient: @unchecked Sendable {
+    private let baseURL: URL
+    private let session: URLSession
+    private let tokenProvider: @Sendable () -> String?
+
+    init(baseURL: URL, tokenProvider: @escaping @Sendable () -> String?, session: URLSession = .shared) {
+        self.baseURL = baseURL
+        self.tokenProvider = tokenProvider
+        self.session = session
+    }
+
+    func postJSON<T: Decodable>(_ path: String, body: [String: Any], authorized: Bool = true) async throws -> T {
+        var request = try makeRequest(path: path, method: "POST", authorized: authorized)
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        return try await send(request)
+    }
+
+    func getJSON<T: Decodable>(_ path: String) async throws -> T {
+        let request = try makeRequest(path: path, method: "GET", authorized: true)
+        return try await send(request)
+    }
+
+    func uploadPhoto<T: Decodable>(_ path: String, imageData: Data, filename: String = "photo.jpg") async throws -> T {
+        let boundary = "Boundary-\(UUID().uuidString)"
+        var request = try makeRequest(path: path, method: "POST", authorized: true)
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+
+        var body = Data()
+        body.append("--\(boundary)\r\n".data(using: .utf8)!)
+        body.append("Content-Disposition: form-data; name="photo"; filename="\(filename)"\r\n".data(using: .utf8)!)
+        body.append("Content-Type: image/jpeg\r\n\r\n".data(using: .utf8)!)
+        body.append(imageData)
+        body.append("\r\n--\(boundary)--\r\n".data(using: .utf8)!)
+        request.httpBody = body
+        return try await send(request)
+    }
+
+    private func makeRequest(path: String, method: String, authorized: Bool) throws -> URLRequest {
+        let trimmed = path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let url = baseURL.appendingPathComponent(trimmed)
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if authorized, let token = tokenProvider() {
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+        return request
+    }
+
+    private func send<T: Decodable>(_ request: URLRequest) async throws -> T {
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw APIError.invalidResponse }
+        if (200..<300).contains(http.statusCode) {
+            let envelope = try JSONDecoder().decode(APIEnvelope<T>.self, from: data)
+            return envelope.data
+        }
+        if let failure = try? JSONDecoder().decode(APIFailure.self, from: data) {
+            throw APIError.server(code: failure.code, message: failure.message)
+        }
+        throw APIError.http(http.statusCode)
+    }
+}

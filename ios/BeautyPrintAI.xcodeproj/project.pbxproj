@@ -1,0 +1,55 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+		92869EF30E5F4262BD0FC627 /* BeautyPrintAIApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FE01E5CDD034F17B4CA4EB3 /* BeautyPrintAIApp.swift */; };
+		B5BBEB99A3104C8FA567A6F0 /* AppEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EA602A765AF458FBE8A8415 /* AppEnvironment.swift */; };
+		097DFC8877374994BFF57394 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2217037AF98D46A5BA0541D6 /* RootView.swift */; };
+		C6FD5E993C5E444B861F0C4A /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = B83FD6148890497DA97FFE08 /* APIClient.swift */; };
+		DF019341BEF34663A26E9581 /* AuthStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2683A891CA5E45F8B56FD213 /* AuthStore.swift */; };
+		D048D756EAEA45379583CB3A /* APIModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7393E0A1888A4AE2A00A03E7 /* APIModels.swift */; };
+		1C0D7EF884644554B11A6FAE /* MinimalLoopUseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B7975C5B0214D42AD390A29 /* MinimalLoopUseCase.swift */; };
+		7886B991FA464DEAAC57E6D3 /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20A6CFECB5954E3C8D769772 /* LoginView.swift */; };
+		B21B61CD8DC34AAA83510B0A /* MinimalLoopView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FED37422944842959B1E4CFF /* MinimalLoopView.swift */; };
+		05D68023C22141B3B1631FD2 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2C52813D9A114D7FB2021E65 /* Assets.xcassets */; };
+		045B3082D6D84E2DA7372D59 /* BeautyPrintAI.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BeautyPrintAI.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		0FE01E5CDD034F17B4CA4EB3 /* BeautyPrintAIApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeautyPrintAIApp.swift; sourceTree = "<group>"; };
+		3EA602A765AF458FBE8A8415 /* AppEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppEnvironment.swift; sourceTree = "<group>"; };
+		2217037AF98D46A5BA0541D6 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		B83FD6148890497DA97FFE08 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
+		2683A891CA5E45F8B56FD213 /* AuthStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthStore.swift; sourceTree = "<group>"; };
+		7393E0A1888A4AE2A00A03E7 /* APIModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIModels.swift; sourceTree = "<group>"; };
+		1B7975C5B0214D42AD390A29 /* MinimalLoopUseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MinimalLoopUseCase.swift; sourceTree = "<group>"; };
+		20A6CFECB5954E3C8D769772 /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
+		FED37422944842959B1E4CFF /* MinimalLoopView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MinimalLoopView.swift; sourceTree = "<group>"; };
+		2C52813D9A114D7FB2021E65 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		E6471C6F46A640DC847C4511 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		1E68E3B7FBCC4C03B1A500AC /* Networking */ = {isa = PBXGroup; children = (B83FD6148890497DA97FFE08 /* APIClient.swift */); path = Networking; sourceTree = "<group>"; };
+		E80DC3A335DB409BBC8C3FF8 /* Authentication */ = {isa = PBXGroup; children = (2683A891CA5E45F8B56FD213 /* AuthStore.swift */); path = Authentication; sourceTree = "<group>"; };
+		16AFB656A0D845CC8EA5864C /* Core */ = {isa = PBXGroup; children = (1E68E3B7FBCC4C03B1A500AC /* Networking */, E80DC3A335DB409BBC8C3FF8 /* Authentication */); path = Core; sourceTree = "<group>"; };
+		DC9651A483CA428B9ED21599 /* Models */ = {isa = PBXGroup; children = (7393E0A1888A4AE2A00A03E7 /* APIModels.swift */); path = Models; sourceTree = "<group>"; };
+		ADD8BC68B0094C658204B1FF /* UseCases */ = {isa = PBXGroup; children = (1B7975C5B0214D42AD390A29 /* MinimalLoopUseCase.swift */); path = UseCases; sourceTree = "<group>"; };
+		CC875DA3102D407BABEEAAC4 /* Domain */ = {isa = PBXGroup; children = (DC9651A483CA428B9ED21599 /* Models */, ADD8BC68B0094C658204B1FF /* UseCases */); path = Domain; sourceTree = "<group>"; };
+		00F26D76D1484DEB958F78B6 /* Home */ = {isa = PBXGroup; children = (20A6CFECB5954E3C8D769772 /* LoginView.swift */); path = Home; sourceTree = "<group>"; };
+		01C4525089B644F6B753FE3B /* BrowDesign */ = {isa = PBXGroup; children = (FED37422944842959B1E4CFF /* MinimalLoopView.swift */); path = BrowDesign; sourceTree = "<group>"; };
+		8D2CBA2B9BE5429D8BBA1DDA /* Features */ = {isa = PBXGroup; children = (00F26D76D1484DEB958F78B6 /* Home */, 01C4525089B644F6B753FE3B /* BrowDesign */); path = Features; sourceTree = "<group>"; };
+		BB148CB5D92B4266AA81028D /* App */ = {isa = PBXGroup; children = (0FE01E5CDD034F17B4CA4EB3 /* BeautyPrintAIApp.swift */, 3EA602A765AF458FBE8A8415 /* AppEnvironment.swift */, 2217037AF98D46A5BA0541D6 /* RootView.swift */); path = App; sourceTree = "<group>"; };
+		AC684613D5924A8681332CCA /* Resources */ = {isa = PBXGroup; children = (2C52813D9A114D7FB2021E65 /* Assets.xcassets */, E6471C6F46A640DC847C4511 /* Info.plist */); path = Resources; sourceTree = "<group>"; };
+		236D1B5F27264A719D37797A /* Products */ = {isa = PBXGroup; children = (045B3082D6D84E2DA7372D59 /* BeautyPrintAI.app */); name = Products; sourceTree = "<group>"; };
+		224366DE332A49909CA3F609 = {isa = PBXGroup; children = (BB148CB5D92B4266AA81028D /* App */, 16AFB656A0D845CC8EA5864C /* Core */, CC875DA3102D407BABEEAAC4 /* Domain */, 8D2CBA2B9BE5429D8BBA1DDA /* Features */, AC684613D5924A8681332CCA /* Resources */, 236D1B5F27264A719D37797A /* Products */); path = BeautyPrintAI; sourceTree = "<group>"; };
+		76CCC9360CCA4E89A21A2A3D /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (92869EF30E5F4262BD0FC627 /* BeautyPrintAIApp.swift in Sources */, B5BBEB99A3104C8FA567A6F0 /* AppEnvironment.swift in Sources */, 097DFC8877374994BFF57394 /* RootView.swift in Sources */, C6FD5E993C5E444B861F0C4A /* APIClient.swift in Sources */, DF019341BEF34663A26E9581 /* AuthStore.swift in Sources */, D048D756EAEA45379583CB3A /* APIModels.swift in Sources */, 1C0D7EF884644554B11A6FAE /* MinimalLoopUseCase.swift in Sources */, 7886B991FA464DEAAC57E6D3 /* LoginView.swift in Sources */, B21B61CD8DC34AAA83510B0A /* MinimalLoopView.swift in Sources */); runOnlyForDeploymentPostprocessing = 0; };
+		89464CB137E54467A0DB5379 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (05D68023C22141B3B1631FD2 /* Assets.xcassets in Resources */); runOnlyForDeploymentPostprocessing = 0; };
+		E5E1E8381B054966A6618558 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		09C6E821D1174965A0D5A088 /* BeautyPrintAI */ = {isa = PBXNativeTarget; buildConfigurationList = 0E8DDD8F05364D1F8660BFFA /* Build configuration list for PBXNativeTarget "BeautyPrintAI" */; buildPhases = (76CCC9360CCA4E89A21A2A3D /* Sources */, E5E1E8381B054966A6618558 /* Frameworks */, 89464CB137E54467A0DB5379 /* Resources */); buildRules = (); dependencies = (); name = BeautyPrintAI; productName = BeautyPrintAI; productReference = 045B3082D6D84E2DA7372D59 /* BeautyPrintAI.app */; productType = "com.apple.product-type.application"; };
+		C84A2273AABE446F98C52E80 /* Project object */ = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 1500; LastUpgradeCheck = 1500;}; buildConfigurationList = F9372ACCF30F4A58975FEEDD /* Build configuration list for PBXProject "BeautyPrintAI" */; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, Base); mainGroup = 224366DE332A49909CA3F609; productRefGroup = 236D1B5F27264A719D37797A /* Products */; projectDirPath = ""; projectRoot = ""; targets = (09C6E821D1174965A0D5A088 /* BeautyPrintAI */); };
+		3D7C7852179F4B88A86001A0 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; ONLY_ACTIVE_ARCH = YES; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; }; name = Debug;};
+		FEE50D7D997E455291ED9F3E /* Release */ = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; ONLY_ACTIVE_ARCH = NO; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; }; name = Release;};
+		FCB65E93AB8148FBAF836F3D /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = BeautyPrintAI/Resources/Info.plist; INFOPLIST_KEY_CFBundleDisplayName = "BeautyPrint AI"; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; INFOPLIST_KEY_UILaunchScreen_Generation = YES; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks"); MARKETING_VERSION = 0.1.0; PRODUCT_BUNDLE_IDENTIFIER = local.beautyprint.BeautyPrintAI; PRODUCT_NAME = "$(TARGET_NAME)"; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SWIFT_EMIT_LOC_STRINGS = YES; TARGETED_DEVICE_FAMILY = 1; }; name = Debug;};
+		4769D6E7E08E498B8B07D77F /* Release */ = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = BeautyPrintAI/Resources/Info.plist; INFOPLIST_KEY_CFBundleDisplayName = "BeautyPrint AI"; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; INFOPLIST_KEY_UILaunchScreen_Generation = YES; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks"); MARKETING_VERSION = 0.1.0; PRODUCT_BUNDLE_IDENTIFIER = local.beautyprint.BeautyPrintAI; PRODUCT_NAME = "$(TARGET_NAME)"; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SWIFT_EMIT_LOC_STRINGS = YES; TARGETED_DEVICE_FAMILY = 1; }; name = Release;};
+		F9372ACCF30F4A58975FEEDD /* Build configuration list for PBXProject "BeautyPrintAI" */ = {isa = XCConfigurationList; buildConfigurations = (3D7C7852179F4B88A86001A0 /* Debug */, FEE50D7D997E455291ED9F3E /* Release */); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		0E8DDD8F05364D1F8660BFFA /* Build configuration list for PBXNativeTarget "BeautyPrintAI" */ = {isa = XCConfigurationList; buildConfigurations = (FCB65E93AB8148FBAF836F3D /* Debug */, 4769D6E7E08E498B8B07D77F /* Release */); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+	};
+	rootObject = C84A2273AABE446F98C52E80 /* Project object */;
+}

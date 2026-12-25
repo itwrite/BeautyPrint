@@ -1,7 +1,41 @@
 # iOS 原生客户端
 
-Swift + SwiftUI 的 iPhone 原生 App。核心业务页面不得用 WebView 替代。
+Swift + SwiftUI。核心业务不得用 WebView 替代。
 
-工程目录按任务书 6.2 放在 `BeautyPrintAI/`。本端只调用 Laravel 的 `/api/v1`，认证令牌保存在 Keychain。
+工程：`BeautyPrintAI.xcodeproj`  
+源码：`BeautyPrintAI/`（按任务书 6.2 目录）
 
-Xcode 工程尚未创建。最低 iOS 版本和首批适配机型仍待确认。
+## 边界
+
+- 只调用 Laravel `/api/v1`
+- 不调用 Python 内部接口
+
+## 本机说明
+
+本仓库开发机是 Linux，**没有 Swift / Xcode，无法在此编译或运行 iOS App**。  
+源码与 Xcode 工程已手写生成，**未在真机或模拟器验证**。
+
+最低 iOS 版本在任务书第 18 节仍为待确认项；工程文件暂写 `IPHONEOS_DEPLOYMENT_TARGET = 17.0`，**不是最终决策**。
+
+## 打开工程
+
+在 Mac 上：
+
+```bash
+open ios/BeautyPrintAI.xcodeproj
+```
+
+默认 API：`http://127.0.0.1:8000/api/v1`（需本机已启动 Laravel；模拟器访问宿主机请按网络环境调整）。
+
+## 最小闭环 UI
+
+1. 登录 Laravel demo 账号
+2. 选择照片
+3. 运行 Minimal Loop：建客户 → 上传 → 创建设计 → 创建 AI 任务 → 轮询结果
+4. 若结果来自 MockProvider，界面会标明 **不是真实 AI 结果**
+
+## 未完成
+
+- Keychain 正式令牌存储（当前 UserDefaults 占位）
+- 人脸识别、编辑器、预览、SVG/PDF、打印页
+- 真机 / TestFlight 验证

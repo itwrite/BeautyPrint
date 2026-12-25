@@ -1,0 +1,30 @@
+openapi: 3.0.3
+info:
+  title: BeautyPrint Laravel API (minimal loop)
+  version: 1.0.0
+servers:
+  - url: /api/v1
+paths:
+  /auth/login:
+    post:
+      summary: Login and obtain Sanctum token
+  /me:
+    get:
+      summary: Current user
+  /customers:
+    get:
+      summary: List customers
+    post:
+      summary: Create customer
+  /customers/{id}/photos:
+    post:
+      summary: Upload a customer photo (multipart)
+  /designs:
+    post:
+      summary: Create a design bound to customer + photo
+  /designs/{id}/ai-generate:
+    post:
+      summary: Create AI brow-design task (async)
+  /ai-tasks/{id}:
+    get:
+      summary: Query AI task status and result

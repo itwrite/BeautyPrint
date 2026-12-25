@@ -3,6 +3,7 @@
 .env.*
 !.env.example
 *.log
+.run/
 
 # iOS
 ios/**/xcuserdata/
@@ -13,7 +14,22 @@ ios/**/*.xcuserstate
 laravel/vendor/
 laravel/node_modules/
 laravel/storage/*.key
+laravel/storage/app/*
+!laravel/storage/app/.gitignore
+!laravel/storage/app/public/
+laravel/storage/app/public/*
+!laravel/storage/app/public/.gitignore
+laravel/storage/framework/cache/*
+!laravel/storage/framework/cache/.gitignore
+laravel/storage/framework/sessions/*
+!laravel/storage/framework/sessions/.gitignore
+laravel/storage/framework/views/*
+!laravel/storage/framework/views/.gitignore
+laravel/storage/logs/*
+!laravel/storage/logs/.gitignore
 laravel/bootstrap/cache/*.php
+laravel/database/*.sqlite
+laravel/database/*.sqlite-journal
 
 # Python
 ai-service/.venv/

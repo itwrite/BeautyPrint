@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Python → Laravel AI callback body",
+  "type": "object",
+  "required": ["task_id", "ai_job_id", "status"],
+  "properties": {
+    "task_id": { "type": "string" },
+    "ai_job_id": { "type": "string" },
+    "status": { "enum": ["succeeded", "failed"] },
+    "result": {
+      "type": ["object", "null"],
+      "properties": {
+        "preview_asset_key": { "type": ["string", "null"] },
+        "left_brow_path": { "type": "array" },
+        "right_brow_path": { "type": "array" },
+        "confidence": { "type": ["number", "null"] },
+        "model_version": { "type": "string" },
+        "provider": { "type": "string" },
+        "is_mock": { "type": "boolean" }
+      }
+    },
+    "error": {
+      "type": ["object", "null"],
+      "properties": {
+        "code": { "type": "string" },
+        "message": { "type": "string" }
+      }
+    }
+  }
+}

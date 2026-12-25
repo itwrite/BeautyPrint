@@ -1,0 +1,136 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Http\Controllers\Api\Concerns\ApiResponses;
+use App\Jobs\SubmitAiTaskJob;
+use App\Models\AiTask;
+use App\Models\Customer;
+use App\Models\CustomerPhoto;
+use App\Models\Design;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+
+class DesignController extends Controller
+{
+    use ApiResponses;
+
+    public function store(Request $request)
+    {
+        $data = $request->validate([
+            'customer_id' => ['required', 'integer'],
+            'customer_photo_id' => ['required', 'integer'],
+            'title' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        $customer = Customer::query()
+            ->where('user_id', $request->user()->id)
+            ->whereKey($data['customer_id'])
+            ->firstOrFail();
+
+        $photo = CustomerPhoto::query()
+            ->where('user_id', $request->user()->id)
+            ->where('customer_id', $customer->id)
+            ->whereKey($data['customer_photo_id'])
+            ->firstOrFail();
+
+        $design = Design::query()->create([
+            'user_id' => $request->user()->id,
+            'customer_id' => $customer->id,
+            'customer_photo_id' => $photo->id,
+            'title' => $data['title'] ?? 'Untitled design',
+            'status' => 'draft',
+            'current_revision' => 1,
+            'design_document' => [
+                'schema_version' => '1.0',
+                'design_id' => null,
+                'customer_id' => (string) $customer->id,
+                'source_image' => [
+                    'asset_id' => (string) $photo->id,
+                    'width_px' => $photo->width_px,
+                    'height_px' => $photo->height_px,
+                    'orientation' => 'portrait',
+                ],
+                'brows' => [
+                    'left' => ['path' => [], 'control_points' => [], 'parameters' => new \stdClass()],
+                    'right' => ['path' => [], 'control_points' => [], 'parameters' => new \stdClass()],
+                ],
+                'revision' => 1,
+            ],
+        ]);
+
+        $doc = $design->design_document;
+        $doc['design_id'] = (string) $design->id;
+        $design->design_document = $doc;
+        $design->save();
+
+        return $this->ok($design, 201);
+    }
+
+    public function show(Request $request, Design $design)
+    {
+        abort_unless($design->user_id === $request->user()->id, 404);
+
+        return $this->ok($design);
+    }
+
+    public function aiGenerate(Request $request, Design $design)
+    {
+        abort_unless($design->user_id === $request->user()->id, 404);
+
+        $data = $request->validate([
+            'template_id' => ['nullable', 'string', 'max:80'],
+            'template_version' => ['nullable', 'string', 'max:40'],
+            'idempotency_key' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        if (empty($design->customer_photo_id)) {
+            return $this->fail('photo_required', 'Design has no source photo.', 422);
+        }
+
+        if (! empty($data['idempotency_key'])) {
+            $existing = AiTask::query()
+                ->where('user_id', $request->user()->id)
+                ->where('idempotency_key', $data['idempotency_key'])
+                ->first();
+            if ($existing !== null) {
+                return $this->ok($this->taskResource($existing));
+            }
+        }
+
+        $task = AiTask::query()->create([
+            'public_id' => (string) Str::uuid(),
+            'user_id' => $request->user()->id,
+            'design_id' => $design->id,
+            'customer_photo_id' => $design->customer_photo_id,
+            'type' => 'brow_design',
+            'status' => AiTask::STATUS_QUEUED,
+            'idempotency_key' => $data['idempotency_key'] ?? null,
+            'template_id' => $data['template_id'] ?? 'natural_brow',
+            'template_version' => $data['template_version'] ?? '1.0',
+        ]);
+
+        SubmitAiTaskJob::dispatch($task->id);
+
+        return $this->ok($this->taskResource($task), 202);
+    }
+
+    private function taskResource(AiTask $task): array
+    {
+        return [
+            'id' => $task->public_id,
+            'design_id' => $task->design_id,
+            'type' => $task->type,
+            'status' => $task->status,
+            'ai_job_id' => $task->ai_job_id,
+            'template_id' => $task->template_id,
+            'template_version' => $task->template_version,
+            'result' => $task->result_payload,
+            'error_code' => $task->error_code,
+            'error_message' => $task->error_message,
+            'created_at' => optional($task->created_at)?->toIso8601String(),
+            'completed_at' => optional($task->completed_at)?->toIso8601String(),
+        ];
+    }
+}
