@@ -57,9 +57,16 @@ struct LoginView: View {
         NavigationStack {
             Form {
                 Section {
-                    Text("登录后即可拍照预览眉形，需要时再打印。")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 0) {
+                            Text("BeautyPrint").font(.title3.weight(.bold))
+                            Text(" AI").font(.title3.weight(.bold)).foregroundStyle(AppTheme.pink)
+                        }
+                        Text("专业纹绣设计工作台")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 4)
                 }
                 APIAddressEditor()
                 Section("账号") {
@@ -76,7 +83,7 @@ struct LoginView: View {
                 }
                 .disabled(busy)
             }
-            .navigationTitle("BeautyPrint")
+            .navigationBarHidden(true)
         }
     }
 

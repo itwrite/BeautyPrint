@@ -161,6 +161,15 @@ struct AiTaskResultDTO: Decodable, Hashable {
     let leftBrowPath: [PathCommandDTO]?
     let rightBrowPath: [PathCommandDTO]?
 
+    init(provider: String?, isMock: Bool?, modelVersion: String?, confidence: Double?, leftBrowPath: [PathCommandDTO]?, rightBrowPath: [PathCommandDTO]?) {
+        self.provider = provider
+        self.isMock = isMock
+        self.modelVersion = modelVersion
+        self.confidence = confidence
+        self.leftBrowPath = leftBrowPath
+        self.rightBrowPath = rightBrowPath
+    }
+
     enum CodingKeys: String, CodingKey {
         case provider
         case isMock = "is_mock"
@@ -183,4 +192,14 @@ struct PathCommandDTO: Decodable, Hashable {
     let y1: Double?
     let x2: Double?
     let y2: Double?
+
+    init(cmd: String?, x: Double?, y: Double?, x1: Double? = nil, y1: Double? = nil, x2: Double? = nil, y2: Double? = nil) {
+        self.cmd = cmd
+        self.x = x
+        self.y = y
+        self.x1 = x1
+        self.y1 = y1
+        self.x2 = x2
+        self.y2 = y2
+    }
 }

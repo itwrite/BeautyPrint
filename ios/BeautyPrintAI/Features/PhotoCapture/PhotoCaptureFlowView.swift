@@ -6,6 +6,7 @@ import UIKit
 /// Face landmark / auto quality scoring are not claimed (spec undecided).
 struct PhotoCaptureFlowView: View {
     var customerId: Int? = nil
+    var preconfirmedConsent: Bool = false
     var onCancel: () -> Void
     var onComplete: (CapturedPhoto) -> Void
 
@@ -18,6 +19,14 @@ struct PhotoCaptureFlowView: View {
 
     @State private var step: Step = .source
     @State private var consentConfirmed = false
+
+    init(customerId: Int? = nil, preconfirmedConsent: Bool = false, onCancel: @escaping () -> Void, onComplete: @escaping (CapturedPhoto) -> Void) {
+        self.customerId = customerId
+        self.preconfirmedConsent = preconfirmedConsent
+        self.onCancel = onCancel
+        self.onComplete = onComplete
+        _consentConfirmed = State(initialValue: preconfirmedConsent)
+    }
     @State private var pickerItem: PhotosPickerItem?
     @State private var errorText: String?
     @State private var showLibraryPicker = false

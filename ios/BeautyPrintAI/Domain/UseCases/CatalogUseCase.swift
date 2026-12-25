@@ -73,9 +73,9 @@ final class CatalogUseCase {
         return try await api.postJSON("designs", body: body)
     }
 
-    func startAiGenerate(designId: Int, idempotencyKey: String) async throws -> AiTaskDTO {
+    func startAiGenerate(designId: Int, templateId: String = "natural_brow", idempotencyKey: String) async throws -> AiTaskDTO {
         try await api.postJSON("designs/\(designId)/ai-generate", body: [
-            "template_id": "natural_brow",
+            "template_id": templateId,
             "template_version": "1.0",
             "idempotency_key": idempotencyKey,
         ])
