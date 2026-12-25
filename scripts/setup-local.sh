@@ -16,10 +16,11 @@ $pairs = [
   "QUEUE_CONNECTION" => "database",
   "CACHE_STORE" => "database",
   "SESSION_DRIVER" => "database",
-  "AI_SERVICE_BASE_URL" => "http://127.0.0.1:8090",
-  "AI_SERVICE_SHARED_SECRET" => "dev-only-shared-secret-change-me",
-  "AI_CALLBACK_PUBLIC_BASE_URL" => "http://127.0.0.1:8000",
-  "AI_SIGNATURE_MAX_SKEW" => "300",
+  "ZHIPU_BASE_URL" => "https://open.bigmodel.cn/api/coding/paas/v4",
+  "ZHIPU_MODEL" => "glm-4.6v",
+  "ZHIPU_TIMEOUT_SECONDS" => "90",
+  "ZHIPU_MAX_TOKENS" => "4096",
+  "ZHIPU_IMAGE_MAX_BYTES" => "8000000",
 ];
 foreach ($pairs as $k => $v) {
   if (preg_match("/^".preg_quote($k, "/")."=/m", $env)) {
@@ -27,6 +28,14 @@ foreach ($pairs as $k => $v) {
   } else {
     $env .= "\n".$k."=".$v."\n";
   }
+}
+# Ensure ZHIPU_API_KEY key exists (empty) without overwriting a real local value.
+if (!preg_match("/^ZHIPU_API_KEY=/m", $env)) {
+  $env .= "\nZHIPU_API_KEY=\n";
+}
+# Drop retired Python AI service settings if present.
+foreach (["AI_SERVICE_BASE_URL","AI_SERVICE_SHARED_SECRET","AI_CALLBACK_PUBLIC_BASE_URL","AI_SIGNATURE_MAX_SKEW"] as $old) {
+  $env = preg_replace("/^".preg_quote($old, "/")."=.*\n?/m", "", $env);
 }
 file_put_contents(".env", $env);
 '
@@ -38,10 +47,5 @@ touch database/database.sqlite
 php artisan migrate --force
 php artisan db:seed --force
 
-echo "== Python AI service setup =="
-cd "$ROOT/ai-service"
-python3 -m venv .venv
-./.venv/bin/pip install -r requirements.txt
-cp -n .env.example .env || true
-
 echo "Setup complete."
+echo "Put your Zhipu key in laravel/.env as ZHIPU_API_KEY=... (gitignored)."

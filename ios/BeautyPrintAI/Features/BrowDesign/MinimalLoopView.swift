@@ -13,7 +13,7 @@ struct MinimalLoopView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("最小闭环（仅调用 Laravel）")
                 .font(.headline)
-            Text("上传 → 创建任务 → 轮询结果。MockProvider 的输出不是真实模型结果。")
+            Text("上传 → 创建任务 → 轮询结果。真实结果应为 ZhipuGLM 且 is_mock=false。")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
 
@@ -111,7 +111,7 @@ struct MinimalLoopView: View {
                 let mock = current.result?.isMock == true
                 append("DONE status=succeeded provider=\(current.result?.provider ?? "?") is_mock=\(mock)")
                 if mock {
-                    append("NOTE: MockProvider result — not a real AI brow design.")
+                    append("NOTE: result marked is_mock — not a real model brow design.")
                 }
             } else {
                 append("DONE status=\(current.status) error=\(current.errorMessage ?? "-")")

@@ -2,7 +2,6 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LARAVEL_PORT="${LARAVEL_PORT:-8000}"
-AI_PORT="${AI_PORT:-8090}"
 API="http://127.0.0.1:${LARAVEL_PORT}/api/v1"
 IMG="$ROOT/.run/sample-face.jpg"
 
@@ -19,9 +18,11 @@ PY
 
 echo "== health =="
 curl -fsS "http://127.0.0.1:${LARAVEL_PORT}/up" >/dev/null
-curl -fsS "http://127.0.0.1:${AI_PORT}/healthz" >/dev/null
-curl -fsS "http://127.0.0.1:${AI_PORT}/readyz" | tee "$ROOT/.run/readyz.json"
-echo
+
+if ! grep -q '^ZHIPU_API_KEY=.+' "$ROOT/laravel/.env"; then
+  echo "ZHIPU_API_KEY is empty in laravel/.env — real generation will fail." >&2
+  exit 1
+fi
 
 echo "== login =="
 LOGIN=$(curl -fsS -X POST "$API/auth/login" -H 'Content-Type: application/json' \
@@ -54,7 +55,7 @@ echo "task_id=$TID"
 
 echo "== poll result =="
 STATUS=""
-for i in $(seq 1 40); do
+for i in $(seq 1 120); do
   RESP=$(curl -fsS "$API/ai-tasks/$TID" -H "$AUTH")
   STATUS=$(php -r 'echo json_decode(file_get_contents("php://stdin"), true)["data"]["status"];' <<<"$RESP")
   echo "try $i status=$STATUS"
@@ -62,18 +63,27 @@ for i in $(seq 1 40); do
     echo "$RESP" | tee "$ROOT/.run/e2e-task.json"
     break
   fi
-  sleep 0.5
+  sleep 1
 done
 
 php -r '
 $j=json_decode(file_get_contents($argv[1]), true);
 $data=$j["data"];
-if (($data["status"] ?? "") !== "succeeded") { fwrite(STDERR, "E2E failed status=".($data["status"]??"?")."\n"); exit(1); }
-$isMock = $data["result"]["is_mock"] ?? false;
-$provider = $data["result"]["provider"] ?? "";
-echo "E2E OK status=succeeded provider={$provider} is_mock=".($isMock?"true":"false")."\n";
-if (!$isMock || $provider !== "MockProvider") {
-  fwrite(STDERR, "Expected MockProvider marked result\n"); exit(1);
+if (($data["status"] ?? "") !== "succeeded") {
+  fwrite(STDERR, "E2E failed status=".($data["status"]??"?")." code=".($data["error_code"]??"")." msg=".($data["error_message"]??"")."\n");
+  exit(1);
 }
-echo "NOTE: MockProvider result is not a real AI brow design.\n";
+$isMock = $data["result"]["is_mock"] ?? true;
+$provider = $data["result"]["provider"] ?? "";
+$left = $data["result"]["left_brow_path"] ?? [];
+$right = $data["result"]["right_brow_path"] ?? [];
+if ($isMock || $provider !== "ZhipuGLM") {
+  fwrite(STDERR, "Expected non-mock ZhipuGLM result\n");
+  exit(1);
+}
+if (!is_array($left) || count($left) < 2 || !is_array($right) || count($right) < 2) {
+  fwrite(STDERR, "Missing brow paths\n");
+  exit(1);
+}
+echo "E2E OK status=succeeded provider={$provider} is_mock=false left_cmds=".count($left)." right_cmds=".count($right)."\n";
 ' "$ROOT/.run/e2e-task.json"

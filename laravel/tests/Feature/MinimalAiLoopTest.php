@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Jobs\SubmitAiTaskJob;
 use App\Models\AiTask;
 use App\Models\User;
-use App\Services\ServiceSignature;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
@@ -17,11 +16,42 @@ class MinimalAiLoopTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_upload_create_task_and_accept_signed_callback(): void
+    public function test_upload_create_task_and_process_zhipu_result(): void
     {
         Storage::fake('local');
         Queue::fake();
-        Http::fake();
+
+        config([
+            'beautyprint.zhipu_api_key' => 'test-zhipu-key',
+            'beautyprint.zhipu_base_url' => 'https://open.bigmodel.cn/api/coding/paas/v4',
+            'beautyprint.zhipu_model' => 'glm-4.6v',
+        ]);
+
+        $modelJson = json_encode([
+            'left_brow_path' => [
+                ['cmd' => 'M', 'x' => 0.22, 'y' => 0.34],
+                ['cmd' => 'C', 'x1' => 0.25, 'y1' => 0.30, 'x2' => 0.30, 'y2' => 0.28, 'x' => 0.36, 'y' => 0.30],
+                ['cmd' => 'C', 'x1' => 0.33, 'y1' => 0.33, 'x2' => 0.28, 'y2' => 0.36, 'x' => 0.22, 'y' => 0.34],
+            ],
+            'right_brow_path' => [
+                ['cmd' => 'M', 'x' => 0.62, 'y' => 0.34],
+                ['cmd' => 'C', 'x1' => 0.68, 'y1' => 0.30, 'x2' => 0.74, 'y2' => 0.28, 'x' => 0.78, 'y' => 0.30],
+                ['cmd' => 'C', 'x1' => 0.74, 'y1' => 0.33, 'x2' => 0.68, 'y2' => 0.36, 'x' => 0.62, 'y' => 0.34],
+            ],
+            'confidence' => null,
+        ], JSON_UNESCAPED_SLASHES);
+
+        Http::fake([
+            'open.bigmodel.cn/*' => Http::response([
+                'choices' => [
+                    [
+                        'message' => [
+                            'content' => $modelJson,
+                        ],
+                    ],
+                ],
+            ], 200),
+        ]);
 
         $user = User::factory()->create([
             'email' => 'artist@example.com',
@@ -58,89 +88,140 @@ class MinimalAiLoopTest extends TestCase
         $this->assertSame('queued', $taskResponse['status']);
         Queue::assertPushed(SubmitAiTaskJob::class);
 
+        // Run the job synchronously against the faked Zhipu HTTP.
         $task = AiTask::query()->where('public_id', $taskResponse['id'])->firstOrFail();
-        $task->status = AiTask::STATUS_PROCESSING;
-        $task->ai_job_id = 'ai_job_test_1';
-        $task->save();
-
-        $payload = [
-            'task_id' => $task->public_id,
-            'ai_job_id' => 'ai_job_test_1',
-            'status' => 'succeeded',
-            'result' => [
-                'preview_asset_key' => null,
-                'left_brow_path' => [['cmd' => 'M', 'x' => 0.2, 'y' => 0.3]],
-                'right_brow_path' => [['cmd' => 'M', 'x' => 0.8, 'y' => 0.3]],
-                'confidence' => null,
-                'model_version' => 'mock-brow-0.1',
-                'provider' => 'MockProvider',
-                'is_mock' => true,
-            ],
-            'error' => null,
-        ];
-        $raw = json_encode($payload, JSON_UNESCAPED_SLASHES);
-        $signed = app(ServiceSignature::class)->sign($raw);
-
-        $this->call(
-            'POST',
-            '/internal/v1/ai-callbacks',
-            [],
-            [],
-            [],
-            [
-                'CONTENT_TYPE' => 'application/json',
-                'HTTP_ACCEPT' => 'application/json',
-                'HTTP_X_SERVICE_TIMESTAMP' => $signed['timestamp'],
-                'HTTP_X_SERVICE_SIGNATURE' => $signed['signature'],
-                'HTTP_X_REQUEST_ID' => 'cb-1',
-            ],
-            $raw
-        )->assertOk();
+        (new SubmitAiTaskJob($task->id))->handle(app(\App\Services\AiTaskDispatcher::class));
 
         $this->withToken($token)
             ->getJson('/api/v1/ai-tasks/'.$task->public_id)
             ->assertOk()
             ->assertJsonPath('data.status', 'succeeded')
-            ->assertJsonPath('data.result.is_mock', true);
+            ->assertJsonPath('data.result.is_mock', false)
+            ->assertJsonPath('data.result.provider', 'ZhipuGLM')
+            ->assertJsonPath('data.result.model_version', 'glm-4.6v');
 
-        $this->call(
-            'POST',
-            '/internal/v1/ai-callbacks',
-            [],
-            [],
-            [],
-            [
-                'CONTENT_TYPE' => 'application/json',
-                'HTTP_ACCEPT' => 'application/json',
-                'HTTP_X_SERVICE_TIMESTAMP' => $signed['timestamp'],
-                'HTTP_X_SERVICE_SIGNATURE' => $signed['signature'],
-                'HTTP_X_REQUEST_ID' => 'cb-1-retry',
-            ],
-            $raw
-        )->assertOk()->assertJsonPath('data.idempotent', true);
+        $task->refresh();
+        $this->assertIsArray($task->result_payload['left_brow_path'] ?? null);
+        $this->assertSame('M', $task->result_payload['left_brow_path'][0]['cmd']);
+        $this->assertLessThan(
+            $task->result_payload['right_brow_path'][0]['x'],
+            $task->result_payload['left_brow_path'][0]['x']
+        );
+
+        Http::assertSent(function ($request) {
+            $data = $request->data();
+
+            return $request->url() === 'https://open.bigmodel.cn/api/coding/paas/v4/chat/completions'
+                && ($data['model'] ?? null) === 'glm-4.6v'
+                && ($data['thinking']['type'] ?? null) === 'disabled';
+        });
     }
 
-    public function test_callback_rejects_bad_signature(): void
+    public function test_invalid_model_paths_mark_task_failed(): void
     {
-        $payload = json_encode([
-            'task_id' => 'x',
-            'ai_job_id' => 'y',
-            'status' => 'succeeded',
+        Storage::fake('local');
+        Queue::fake();
+
+        config([
+            'beautyprint.zhipu_api_key' => 'test-zhipu-key',
+            'beautyprint.zhipu_base_url' => 'https://open.bigmodel.cn/api/coding/paas/v4',
+            'beautyprint.zhipu_model' => 'glm-4.6v',
         ]);
 
-        $this->call(
-            'POST',
-            '/internal/v1/ai-callbacks',
-            [],
-            [],
-            [],
-            [
-                'CONTENT_TYPE' => 'application/json',
-                'HTTP_ACCEPT' => 'application/json',
-                'HTTP_X_SERVICE_TIMESTAMP' => (string) time(),
-                'HTTP_X_SERVICE_SIGNATURE' => 'deadbeef',
-            ],
-            $payload
-        )->assertForbidden();
+        Http::fake([
+            'open.bigmodel.cn/*' => Http::response([
+                'choices' => [
+                    [
+                        'message' => [
+                            'content' => '{"left_brow_path":[],"right_brow_path":[]}',
+                        ],
+                    ],
+                ],
+            ], 200),
+        ]);
+
+        $user = User::factory()->create([
+            'email' => 'artist2@example.com',
+            'password' => 'password',
+        ]);
+
+        $token = $this->postJson('/api/v1/auth/login', [
+            'email' => 'artist2@example.com',
+            'password' => 'password',
+            'device_name' => 'phpunit',
+        ])->assertOk()->json('data.token');
+
+        $customer = $this->withToken($token)->postJson('/api/v1/customers', [
+            'name' => 'Client B',
+        ])->assertCreated()->json('data');
+
+        $photo = $this->withToken($token)->post('/api/v1/customers/'.$customer['id'].'/photos', [
+            'photo' => UploadedFile::fake()->image('face.jpg', 640, 480),
+        ], ['Accept' => 'application/json'])->assertCreated()->json('data');
+
+        $design = $this->withToken($token)->postJson('/api/v1/designs', [
+            'customer_id' => $customer['id'],
+            'customer_photo_id' => $photo['id'],
+            'title' => 'Brow draft 2',
+        ])->assertCreated()->json('data');
+
+        $taskResponse = $this->withToken($token)->postJson('/api/v1/designs/'.$design['id'].'/ai-generate', [
+            'template_id' => 'natural_brow',
+            'idempotency_key' => 'test-key-2',
+        ])->assertStatus(202)->json('data');
+
+        $task = AiTask::query()->where('public_id', $taskResponse['id'])->firstOrFail();
+        (new SubmitAiTaskJob($task->id))->handle(app(\App\Services\AiTaskDispatcher::class));
+
+        $this->withToken($token)
+            ->getJson('/api/v1/ai-tasks/'.$task->public_id)
+            ->assertOk()
+            ->assertJsonPath('data.status', 'failed')
+            ->assertJsonPath('data.error_code', 'invalid_brow_path');
+    }
+
+    public function test_missing_zhipu_key_marks_task_failed(): void
+    {
+        Storage::fake('local');
+        Queue::fake();
+        Http::fake();
+
+        config(['beautyprint.zhipu_api_key' => '']);
+
+        $user = User::factory()->create([
+            'email' => 'artist3@example.com',
+            'password' => 'password',
+        ]);
+
+        $token = $this->postJson('/api/v1/auth/login', [
+            'email' => 'artist3@example.com',
+            'password' => 'password',
+            'device_name' => 'phpunit',
+        ])->assertOk()->json('data.token');
+
+        $customer = $this->withToken($token)->postJson('/api/v1/customers', [
+            'name' => 'Client C',
+        ])->assertCreated()->json('data');
+
+        $photo = $this->withToken($token)->post('/api/v1/customers/'.$customer['id'].'/photos', [
+            'photo' => UploadedFile::fake()->image('face.jpg', 320, 240),
+        ], ['Accept' => 'application/json'])->assertCreated()->json('data');
+
+        $design = $this->withToken($token)->postJson('/api/v1/designs', [
+            'customer_id' => $customer['id'],
+            'customer_photo_id' => $photo['id'],
+        ])->assertCreated()->json('data');
+
+        $taskResponse = $this->withToken($token)->postJson('/api/v1/designs/'.$design['id'].'/ai-generate', [
+            'template_id' => 'natural_brow',
+        ])->assertStatus(202)->json('data');
+
+        $task = AiTask::query()->where('public_id', $taskResponse['id'])->firstOrFail();
+        (new SubmitAiTaskJob($task->id))->handle(app(\App\Services\AiTaskDispatcher::class));
+
+        $task->refresh();
+        $this->assertSame('failed', $task->status);
+        $this->assertSame('zhipu_not_configured', $task->error_code);
+        Http::assertNothingSent();
     }
 }

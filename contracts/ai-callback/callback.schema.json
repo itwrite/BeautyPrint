@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Python → Laravel AI callback body",
+  "title": "[RETIRED] Python → Laravel AI callback body (removed 2026-12-25)",
   "type": "object",
   "required": ["task_id", "ai_job_id", "status"],
   "properties": {

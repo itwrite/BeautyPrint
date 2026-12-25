@@ -31,9 +31,4 @@ laravel/bootstrap/cache/*.php
 laravel/database/*.sqlite
 laravel/database/*.sqlite-journal
 
-# Python
-ai-service/.venv/
-ai-service/__pycache__/
-ai-service/**/__pycache__/
-ai-service/*.pyc
-ai-service/.pytest_cache/
+# Retired Python AI service directory (removed 2026-12-25)

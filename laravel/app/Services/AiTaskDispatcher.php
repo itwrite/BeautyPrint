@@ -2,16 +2,15 @@
 
 namespace App\Services;
 
+use App\Exceptions\BrowGenerationException;
 use App\Models\AiTask;
 use App\Models\CustomerPhoto;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\URL;
-use RuntimeException;
+use Illuminate\Support\Str;
 
 class AiTaskDispatcher
 {
-    public function __construct(private readonly ServiceSignature $signatures)
+    public function __construct(private readonly ZhipuBrowGenerator $generator)
     {
     }
 
@@ -24,71 +23,59 @@ class AiTaskDispatcher
         $task->status = AiTask::STATUS_SUBMITTING;
         $task->attempt_count = (int) $task->attempt_count + 1;
         $task->submitted_at = now();
+        $task->ai_job_id = 'zhipu_'.Str::uuid()->toString();
         $task->save();
 
-        $photo = CustomerPhoto::query()->findOrFail($task->customer_photo_id);
-        $imageUrl = $this->temporaryPhotoUrl($photo);
-
-        $payload = [
-            'task_id' => $task->public_id,
-            'callback_url' => rtrim((string) config('beautyprint.ai_callback_public_base_url'), '/').'/internal/v1/ai-callbacks',
-            'input' => [
-                'image_read_url' => $imageUrl,
-                'image_width' => $photo->width_px,
-                'image_height' => $photo->height_px,
-                'face_landmarks' => new \stdClass(),
-                'template_id' => $task->template_id ?? 'natural_brow',
-                'template_version' => $task->template_version ?? '1.0',
-                'design_options' => [
-                    'style' => 'natural',
-                    'symmetry' => true,
-                ],
-            ],
-        ];
-
-        $raw = json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-        if ($raw === false) {
-            throw new RuntimeException('Failed to encode AI task payload.');
-        }
-
-        $signed = $this->signatures->sign($raw);
-        $base = rtrim((string) config('beautyprint.ai_service_base_url'), '/');
-        $url = $base.'/internal/v1/brow-design-tasks';
-
-        $response = Http::timeout(15)
-            ->withHeaders([
-                'Content-Type' => 'application/json',
-                'X-Service-Timestamp' => $signed['timestamp'],
-                'X-Service-Signature' => $signed['signature'],
-                'X-Request-Id' => $task->public_id,
-            ])
-            ->withBody($raw, 'application/json')
-            ->post($url);
-
-        if (! $response->successful()) {
-            $task->status = AiTask::STATUS_FAILED;
-            $task->error_code = 'ai_submit_failed';
-            $task->error_message = 'Python AI service rejected the task: HTTP '.$response->status();
-            $task->completed_at = now();
-            $task->save();
-            Log::warning('AI submit failed', ['task' => $task->public_id, 'body' => $response->body()]);
-
+        if (! $task->canTransitionTo(AiTask::STATUS_PROCESSING)) {
             return;
         }
 
-        $body = $response->json();
-        $task->ai_job_id = is_array($body) ? ($body['ai_job_id'] ?? null) : null;
-        $task->request_payload = $payload;
         $task->status = AiTask::STATUS_PROCESSING;
+        $task->request_payload = [
+            'provider' => ZhipuBrowGenerator::PROVIDER_NAME,
+            'model' => (string) config('beautyprint.zhipu_model', 'glm-4.6v'),
+            'template_id' => $task->template_id ?? 'natural_brow',
+            'template_version' => $task->template_version ?? '1.0',
+            'customer_photo_id' => $task->customer_photo_id,
+        ];
         $task->save();
+
+        try {
+            $photo = CustomerPhoto::query()->findOrFail($task->customer_photo_id);
+            $result = $this->generator->generate($photo, (string) ($task->template_id ?? 'natural_brow'));
+
+            if (! $task->canTransitionTo(AiTask::STATUS_SUCCEEDED)) {
+                return;
+            }
+
+            $task->status = AiTask::STATUS_SUCCEEDED;
+            $task->result_payload = $result;
+            $task->error_code = null;
+            $task->error_message = null;
+            $task->completed_at = now();
+            $task->save();
+        } catch (BrowGenerationException $e) {
+            $this->failTask($task, $e->errorCode, $e->getMessage());
+        } catch (\Throwable $e) {
+            Log::error('AI brow generation failed unexpectedly', [
+                'task' => $task->public_id,
+                'error' => $e->getMessage(),
+            ]);
+            $this->failTask($task, 'ai_internal_error', '眉形生成失败，请稍后重试。');
+        }
     }
 
-    private function temporaryPhotoUrl(CustomerPhoto $photo): string
+    private function failTask(AiTask $task, string $code, string $message): void
     {
-        return URL::temporarySignedRoute(
-            'internal.photos.read',
-            now()->addMinutes(15),
-            ['photo' => $photo->id]
-        );
+        $task->refresh();
+        if (! $task->canTransitionTo(AiTask::STATUS_FAILED)) {
+            return;
+        }
+
+        $task->status = AiTask::STATUS_FAILED;
+        $task->error_code = $code;
+        $task->error_message = $message;
+        $task->completed_at = now();
+        $task->save();
     }
 }

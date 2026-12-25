@@ -1,3 +1,5 @@
+> **已退役（2026-12-25）**：Laravel 已直连智谱，不再使用服务间 HMAC 回调。
+
 # Laravel ↔ Python service signature
 
 Shared secret env name: `AI_SERVICE_SHARED_SECRET` (both sides).

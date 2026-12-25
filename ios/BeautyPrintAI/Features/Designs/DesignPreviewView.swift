@@ -148,11 +148,12 @@ struct DesignPreviewView: View {
         do {
             let useCase = CatalogUseCase(api: environment.apiClient)
             var task = try await useCase.startAiGenerate(designId: designId, idempotencyKey: UUID().uuidString)
-            for _ in 0..<40 {
+            // Vision-model generation can take longer than the old mock; poll up to ~3 minutes.
+            for _ in 0..<180 {
                 if task.status == "succeeded" || task.status == "failed" || task.status == "cancelled" {
                     break
                 }
-                try await Task.sleep(nanoseconds: 500_000_000)
+                try await Task.sleep(nanoseconds: 1_000_000_000)
                 task = try await useCase.fetchTask(id: task.id)
             }
 

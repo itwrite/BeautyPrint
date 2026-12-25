@@ -11,6 +11,11 @@ class SubmitAiTaskJob implements ShouldQueue
 {
     use Queueable;
 
+    /** Vision model calls can take longer than the default job timeout. */
+    public int $timeout = 180;
+
+    public int $tries = 1;
+
     public function __construct(public readonly int $aiTaskId)
     {
     }

@@ -1,11 +1,13 @@
 # BeautyPrint AI iOS App V1.0 原生应用开发任务书
 
+> **架构修订（2026-12-25）：** 用户确认由 **Laravel 直接调用智谱 GLM 视觉大模型** 生成眉形；独立 **Python AI 服务已删除**。下文凡写 Laravel 提交给 Python / Python 回调 / Python Worker 推理之处，以本修订与 docs/decisions/2026-12-25-laravel-zhipu-direct.md、docs/architecture/minimal-loop.md 为准：Queue Worker 在 Laravel 内读本地照片、调用智谱、校验路径并落库。iOS 仍只调 Laravel。
+
 > **文档版本：** V1.1  
 > **产品名称：** BeautyPrint AI  
 > **产品形态：** iPhone 原生 iOS App  
 > **客户端技术：** Swift + SwiftUI  
 > **业务后端：** Laravel  
-> **AI 算法服务：** Python  
+> **AI 模型调用：** Laravel 直连智谱 GLM（原 Python AI 服务已移除）  
 > **文档用途：** 供产品、iOS、后端、AI、测试及部署团队直接执行  
 > **重要约束：** 本项目不是 Web App，不得以 WebView 套壳替代原生 iOS 客户端。
 
@@ -87,11 +89,11 @@ flowchart TD
 
 1. **iOS 原生 App：** 面向纹绣师，负责所有用户操作、拍摄、交互编辑、预览、文件查看和打印发起。
 2. **Laravel 业务后端：** 全系统业务数据的唯一管理中心，负责账号、权限、客户、设计、模板、任务记录、文件元数据和打印记录。
-3. **Python AI 服务：** 独立的算法计算服务，负责图像分析、眉形候选生成、图像效果处理和矢量算法辅助，不管理用户业务账户，不直接拥有业务数据。
+3. **智谱大模型（经 Laravel）：** Laravel Queue Worker 调用智谱 GLM 视觉模型生成眉形路径；不再部署独立 Python AI 服务。若将来需要本地人脸关键点或矢量算法，可再引入独立计算服务。
 
 ## 3.1 服务职责矩阵
 
-| 能力 | iOS App | Laravel | Python AI |
+| 能力 | iOS App | Laravel | 智谱（经 Laravel） |
 |---|---|---|---|
 | 登录、身份认证 | 发起与保存令牌 | **唯一负责** | 不负责 |
 | 用户与权限 | 展示 | **唯一负责** | 不负责 |
@@ -109,12 +111,12 @@ flowchart TD
 
 ### 3.2 必须遵守的架构边界
 
-- iOS App 的业务 API 统一调用 Laravel；**iOS 不直接调用 Python 内部 AI 接口**。
+- iOS App 的业务 API 统一调用 Laravel；**iOS 不直接调用大模型或任何独立 AI 服务**。
 - Laravel 是用户、客户、设计、模板、任务和文件元数据的业务数据唯一责任方。
-- Python AI 服务不得直接连接或写入 Laravel 的 MySQL 业务数据库。
-- Python AI 服务不得自行创建用户、客户或业务权限。
-- Laravel 负责校验用户权限后，才允许创建 AI 任务并向 Python 提交任务。
-- Python 只处理完成算法所需的最少数据；优先使用有时效的对象存储签名 URL，不暴露长期公开照片地址。
+- 大模型提供商不连接 Laravel 业务数据库；所有落库由 Laravel 完成。
+- 大模型不得自行创建用户、客户或业务权限。
+- Laravel 负责校验用户权限后，才允许创建 AI 任务并在队列中调用智谱。
+- Laravel 只把完成生成所需的最少图像数据发给智谱；不暴露长期公开照片地址。
 - AI 服务独立部署、独立扩容、独立升级；替换模型不得要求重写 Laravel 业务系统。
 - 所有 AI 结果必须回到 Laravel，由 Laravel 校验任务归属、保存结果元数据并向 iOS 提供结果。
 - 设计编辑的最终数据以统一设计数据模型为准，不以预览截图作为设计源文件。
@@ -279,11 +281,11 @@ sequenceDiagram
 1. iOS 上传照片前先向 Laravel 获取上传凭证；不能自行拼接对象存储公开地址。
 2. Laravel 校验用户是否拥有该客户档案的访问权限。
 3. Laravel 创建 AI 任务并先持久化任务记录，再投递队列。
-4. Laravel Queue Worker 负责把任务提交给 Python AI API；不在普通用户 HTTP 请求中同步等待 AI 推理。
-5. Python API 接收任务后快速返回 `accepted`，由 Python Worker 执行耗时计算。
-6. Python Worker 通过短时签名 URL 读取输入图像，结果文件上传到私有对象存储。
-7. Python 完成后向 Laravel 提交签名回调；Laravel 是最终任务状态的权威来源。
-8. iOS 只向 Laravel 查询任务状态和结果，不直接轮询 Python。
+4. Laravel Queue Worker 负责读取本地照片并调用智谱；不在普通用户 HTTP 请求中同步等待模型返回。
+5. 队列任务在 Worker 内同步等待智谱返回（超时见配置），成功或失败后直接更新 ai_tasks。
+6. Worker 从 Laravel 本地磁盘读取已上传照片，将图像发给智谱；当前不落独立预览资源。
+7. Laravel 在同一任务流程内写入最终状态；不再使用 Python 签名回调。
+8. iOS 只向 Laravel 查询任务状态和结果，不直接调用大模型。
 9. 用户人工调整后，iOS 将统一设计数据提交给 Laravel 保存版本。
 10. SVG/PDF 可由 iOS 或专用导出服务生成，但必须使用同一份规范化设计数据；V1.0 应指定唯一权威导出实现，避免不同端尺寸不一致。
 
@@ -307,8 +309,8 @@ stateDiagram-v2
 
 状态定义：
 - `queued`：Laravel 已创建任务，等待调度。
-- `submitting`：Laravel 正在向 Python 提交。
-- `processing`：Python 已接收，正在推理。
+- `submitting`：Laravel 正在准备调用智谱。
+- `processing`：Laravel 正在调用智谱并校验返回路径。
 - `succeeded`：结果已回调并由 Laravel 校验保存。
 - `failed`：任务失败，保存错误码和可读提示。
 - `cancelled`：任务被用户或系统取消。
@@ -543,7 +545,7 @@ Laravel 是业务系统的唯一数据管理中心。
 - 打印配置、校准记录和打印历史。
 - 业务日志、审计与数据删除。
 
-Laravel 不负责执行 Python AI 模型推理。
+Laravel 负责调用智谱完成眉形生成，并校验、落库结果（不再经 Python 中转）。
 
 ## 10.1 建议数据库实体
 
@@ -606,7 +608,7 @@ Laravel 不负责执行 Python AI 模型推理。
 
 ---
 
-# 11. Laravel 与 Python AI 服务通信规范
+# 11. Laravel 与智谱大模型通信规范（原 Python 专章已修订）
 
 ## 11.1 通信方式
 
@@ -690,9 +692,9 @@ X-Service-Signature: <signature>
 
 ---
 
-# 12. Python AI 服务工程
+# 12. 原 Python AI 服务工程（已删除）
 
-Python 是独立部署的算法服务工程，不是 Laravel 的子模块，也不是 iOS 客户端的一部分。
+自 2026-12-25 起，仓库中的 Python AI 服务已删除。眉形生成由 Laravel 直连智谱完成。本节保留作历史说明；实现以 docs/decisions/2026-12-25-laravel-zhipu-direct.md 为准。
 
 ## 12.1 Python 负责范围
 - 人脸/眉部关键点分析（如选择云端执行）。
@@ -839,9 +841,9 @@ beautyprint-ai-service/
 
 ## 16.5 服务端
 - Laravel 用户鉴权、客户数据隔离、任务创建和状态查询通过。
-- Python 不连接 Laravel MySQL。
-- Laravel 到 Python 的内部服务认证通过。
-- Python 回调验签、幂等和状态校验通过。
+- 大模型不连接 Laravel MySQL；结果由 Laravel 落库。
+- Laravel 到智谱的 API Key 仅存在于本地 .env，不入库。
+- 模型返回路径经校验后才标记 succeeded；失败写入可读错误。
 - AI 任务异常、超时、重试和回调丢失对账通过。
 - 对象存储资源为私有访问。
 
@@ -866,8 +868,8 @@ beautyprint-ai-service/
 
 **交付：** 可人工完成一套眉形设计的 iOS App。
 
-## 阶段三：Python AI 服务接入
-- Python AI API 与 Worker。
+## 阶段三：智谱大模型接入（Laravel 直连）
+- Laravel Queue Worker 调用智谱 Coding 接口。
 - Laravel 队列调度和回调。
 - AI 候选方案生成。
 - 任务状态、失败重试、模型版本追溯。

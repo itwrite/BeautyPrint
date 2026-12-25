@@ -56,7 +56,7 @@ struct BrowDesignStudioView: View {
                 }
 
                 panel {
-                    Text("AI 设计预览（演示效果）")
+                    Text(workspace.aiResult?.isDemonstration == true ? "AI 设计预览（演示效果）" : "AI 设计预览")
                         .font(.caption)
                         .foregroundStyle(AppTheme.muted)
                         .padding(.bottom, 8)
@@ -221,7 +221,7 @@ struct BrowDesignStudioView: View {
         }
         generating = true
         errorText = nil
-        statusText = "正在生成演示预览…"
+        statusText = "正在生成眉形方案…"
         defer { generating = false }
 
         do {
@@ -231,9 +231,10 @@ struct BrowDesignStudioView: View {
                 templateId: workspace.templateId,
                 idempotencyKey: UUID().uuidString
             )
-            for _ in 0..<40 {
+            // Vision-model generation can take longer than the old mock; poll up to ~3 minutes.
+            for _ in 0..<180 {
                 if ["succeeded", "failed", "cancelled"].contains(task.status) { break }
-                try await Task.sleep(nanoseconds: 500_000_000)
+                try await Task.sleep(nanoseconds: 1_000_000_000)
                 task = try await useCase.fetchTask(id: task.id)
             }
             if task.status == "succeeded" {
@@ -243,9 +244,12 @@ struct BrowDesignStudioView: View {
                 } else {
                     statusText = "预览已更新。"
                 }
-            } else {
+            } else if ["failed", "cancelled"].contains(task.status) {
                 statusText = nil
                 errorText = task.errorMessage ?? "生成没有完成，请稍后再试。"
+            } else {
+                statusText = nil
+                errorText = "生成时间较长，请稍后重新进入查看结果。"
             }
         } catch {
             statusText = nil
