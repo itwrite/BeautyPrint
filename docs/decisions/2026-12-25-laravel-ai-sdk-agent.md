@@ -6,7 +6,8 @@
 - 用 `php artisan make:agent BrowDesignAgent` 创建眉形设计助手：`laravel/app/Ai/Agents/BrowDesignAgent.php`。
 - 助手通过 SDK 的 `openai-compatible` 驱动调用智谱。`config/ai.php` 新增提供方 `zhipu`：`url` 取 `ZHIPU_BASE_URL`，`key` 取 `ZHIPU_API_KEY`（仅本地 `.env`，不入库）。
 - 顾客照片作为 SDK 图片附件随提示词发送。
-- 助手实现 `HasProviderOptions`，返回 `thinking: {type: disabled}`，使 `glm-4.6v` 直接在 `content` 中返回 JSON。
+- 助手实现 `HasProviderOptions`，返回 `thinking: {type: enabled}`。开启思考后眉毛定位更接近真实眉毛，JSON 仍在 `content` 中返回。
+- 助手的系统提词 `instructions()` 按生产标准编写，包含坐标系、左右定义、轮廓要求、模板、输出格式、拒答规则和自检；每次请求只传模板和图片信息。
 - `ZhipuBrowGenerator` 不再用 HTTP 客户端直接请求智谱，改为调用 `BrowDesignAgent`，然后解析并校验返回的左右眉路径。
 
 ## 不变的部分

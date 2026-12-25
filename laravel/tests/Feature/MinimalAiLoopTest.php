@@ -127,7 +127,7 @@ class MinimalAiLoopTest extends TestCase
 
             return $request->url() === 'https://open.bigmodel.cn/api/coding/paas/v4/chat/completions'
                 && ($data['model'] ?? null) === 'glm-4.6v'
-                && ($data['thinking']['type'] ?? null) === 'disabled'
+                && ($data['thinking']['type'] ?? null) === 'enabled'
                 && collect($data['messages'] ?? [])->contains(function ($message) {
                     return is_array($message['content'] ?? null)
                         && collect($message['content'])->contains(function ($part) {
@@ -244,5 +244,62 @@ class MinimalAiLoopTest extends TestCase
         $this->assertSame('failed', $task->status);
         $this->assertSame('zhipu_not_configured', $task->error_code);
         Http::assertNothingSent();
+    }
+
+    public function test_model_declaring_photo_unusable_marks_task_failed(): void
+    {
+        Storage::fake('local');
+        Queue::fake();
+
+        config([
+            'beautyprint.zhipu_api_key' => 'test-zhipu-key',
+            'beautyprint.zhipu_base_url' => 'https://open.bigmodel.cn/api/coding/paas/v4',
+            'beautyprint.zhipu_model' => 'glm-4.6v',
+        ]);
+
+        Http::fake([
+            'open.bigmodel.cn/*' => Http::response([
+                'choices' => [
+                    [
+                        'message' => [
+                            'content' => '{"usable":false,"reason":"侧脸","confidence":null}',
+                        ],
+                    ],
+                ],
+            ], 200),
+        ]);
+
+        $user = User::factory()->create([
+            'email' => 'artist3@example.com',
+            'password' => 'password',
+        ]);
+
+        $token = $this->postJson('/api/v1/auth/login', [
+            'email' => 'artist3@example.com',
+            'password' => 'password',
+            'device_name' => 'phpunit',
+        ])->assertOk()->json('data.token');
+
+        $photo = $this->withToken($token)->post('/api/v1/photos', [
+            'photo' => UploadedFile::fake()->image('face.jpg', 640, 480),
+        ], ['Accept' => 'application/json'])->json('data');
+
+        $design = $this->withToken($token)->postJson('/api/v1/designs', [
+            'customer_photo_id' => $photo['id'] ?? null,
+            'title' => 'Brow draft 3',
+        ])->json('data');
+
+        $taskResponse = $this->withToken($token)->postJson('/api/v1/designs/'.$design['id'].'/ai-generate', [
+            'template_id' => 'natural_brow',
+            'idempotency_key' => 'test-key-3',
+        ])->assertStatus(202)->json('data');
+
+        $task = AiTask::query()->where('public_id', $taskResponse['id'])->firstOrFail();
+        (new SubmitAiTaskJob($task->id))->handle(app(AiTaskDispatcher::class));
+
+        $task->refresh();
+        $this->assertSame('failed', $task->status);
+        $this->assertSame('photo_not_usable', $task->error_code);
+        $this->assertNull($task->result_payload);
     }
 }

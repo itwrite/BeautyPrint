@@ -18,4 +18,4 @@ iOS / curl
 
 2026-12-25 起不再经过 Python AI 服务，也不再使用 `/internal/v1/ai-callbacks`。
 
-同日改为通过官方 Laravel AI SDK（`laravel/ai`）调用智谱：`SubmitAiTaskJob` → `AiTaskDispatcher` → `ZhipuBrowGenerator` → `App\Ai\Agents\BrowDesignAgent`。助手使用 `config/ai.php` 中的 `zhipu` 提供方（`openai-compatible` 驱动，地址为 `ZHIPU_BASE_URL`），以图片附件发送照片，并通过 `providerOptions()` 设置 `thinking: disabled`。见 `docs/decisions/2026-12-25-laravel-ai-sdk-agent.md`。
+同日改为通过官方 Laravel AI SDK（`laravel/ai`）调用智谱：`SubmitAiTaskJob` → `AiTaskDispatcher` → `ZhipuBrowGenerator` → `App\Ai\Agents\BrowDesignAgent`。助手使用 `config/ai.php` 中的 `zhipu` 提供方（`openai-compatible` 驱动，地址为 `ZHIPU_BASE_URL`），以图片附件发送照片，并通过 `providerOptions()` 设置 `thinking: enabled`。见 `docs/decisions/2026-12-25-laravel-ai-sdk-agent.md`。

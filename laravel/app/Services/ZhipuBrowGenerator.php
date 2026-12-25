@@ -106,18 +106,20 @@ class ZhipuBrowGenerator
     {
         $description = self::TEMPLATE_DESCRIPTIONS[$templateId]
             ?? "按模板 {$templateId} 的风格设计。";
-        $sizeNote = ($width && $height) ? "图片 {$width}x{$height}。" : '';
+        $sizeNote = ($width && $height)
+            ? "图片像素尺寸为 {$width}x{$height}（宽 x 高），仅用于理解宽高比例；输出坐标仍必须是相对整张图片宽高的 0 到 1 归一化小数，不要输出像素值。"
+            : '';
 
         return
-            '你是纹绣眉形设计师。根据顾客正面照片，按模板设计左右眉轮廓。'."\n"
-            ."template_id={$templateId}。{$description} {$sizeNote}\n"
-            .'要求：左右尽量对称；路径贴合照片中眉毛位置；坐标为相对宽高的 0..1 小数。'."\n"
-            .'left_brow_path=画面左侧眉毛，right_brow_path=画面右侧眉毛。'."\n"
-            .'每条路径：第一个命令 {"cmd":"M","x":..,"y":..}，随后 2 到 8 个 '
-            .'{"cmd":"C","x1":..,"y1":..,"x2":..,"y2":..,"x":..,"y":..} 或 {"cmd":"L","x":..,"y":..}，'
-            .'沿上缘到眉尾再沿下缘回到眉头，形成闭合轮廓。'."\n"
-            .'只输出一个 JSON 对象，禁止解释、禁止 Markdown。字段：'
-            .'left_brow_path、right_brow_path、confidence(null)。';
+            "本次眉形模板：template_id={$templateId}。{$description}
+"
+            .($sizeNote !== '' ? $sizeNote."
+" : '')
+            ."请严格按照系统说明中的坐标系、左右定义、轮廓要求和输出格式，描摹照片中图片左侧眉毛和图片右侧眉毛的闭合轮廓。
+"
+            ."输出前完成系统说明中的自检；如果照片没有可用的正脸或眉毛无法辨认，按不可用照片的格式返回，不要编造眉形。
+"
+            .'只输出一个 JSON 对象。';
     }
 
     /**
@@ -174,6 +176,16 @@ class ZhipuBrowGenerator
     private function parseModelOutput(string $content): array
     {
         $data = $this->extractJson($content);
+
+        // 模型判定照片没有可用的正脸或眉毛无法辨认时，不接受任何眉形，任务按失败处理。
+        if (array_key_exists('usable', $data) && in_array($data['usable'], [false, 'false', 0, '0'], true)) {
+            $reason = is_string($data['reason'] ?? null) ? trim($data['reason']) : '';
+            throw new BrowGenerationException(
+                'photo_not_usable',
+                '大模型判断这张照片无法用于眉形设计'.($reason !== '' ? '：'.mb_substr($reason, 0, 120) : '').'。请换一张清晰的正面照片。'
+            );
+        }
+
         $left = $this->validatePath($data['left_brow_path'] ?? null, '左');
         $right = $this->validatePath($data['right_brow_path'] ?? null, '右');
 
@@ -223,12 +235,12 @@ class ZhipuBrowGenerator
 
         foreach ($candidates as $candidate) {
             $parsed = json_decode($candidate, true);
-            if (is_array($parsed) && (isset($parsed['left_brow_path']) || isset($parsed['right_brow_path']))) {
+            if (is_array($parsed) && (isset($parsed['left_brow_path']) || isset($parsed['right_brow_path']) || $this->declaresUnusable($parsed))) {
                 return $parsed;
             }
             if (is_array($parsed) && array_is_list($parsed) && isset($parsed[0]) && is_array($parsed[0])) {
                 $first = $parsed[0];
-                if (isset($first['left_brow_path']) || isset($first['right_brow_path'])) {
+                if (isset($first['left_brow_path']) || isset($first['right_brow_path']) || $this->declaresUnusable($first)) {
                     return $first;
                 }
             }
@@ -239,6 +251,13 @@ class ZhipuBrowGenerator
             'model_output_not_json',
             '大模型返回的内容不是有效的 JSON，无法得到眉形路径。片段：'.$excerpt
         );
+    }
+
+    /** @param array<mixed> $parsed */
+    private function declaresUnusable(array $parsed): bool
+    {
+        return array_key_exists('usable', $parsed)
+            && in_array($parsed['usable'], [false, 'false', 0, '0'], true);
     }
 
     /** @return list<array<string, mixed>> */
