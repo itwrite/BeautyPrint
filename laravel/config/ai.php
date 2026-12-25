@@ -153,7 +153,7 @@ return [
             'key' => env('ZHIPU_API_KEY'),
             'models' => [
                 'text' => [
-                    'default' => env('ZHIPU_MODEL', 'glm-4.6v'),
+                    'default' => env('ZHIPU_MODEL', 'glm-5.3-flash'),
                 ],
             ],
         ],

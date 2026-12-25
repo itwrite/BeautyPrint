@@ -20,7 +20,7 @@ use Stringable;
  * 每次请求的提示词只补充本次选择的模板和图片信息（见 ZhipuBrowGenerator::buildPrompt）。
  */
 #[Provider('zhipu')]
-#[Temperature(0.1)]
+#[Temperature(1.0)]
 #[MaxTokens(4096)]
 #[Timeout(90)]
 class BrowDesignAgent implements Agent, HasProviderOptions
@@ -43,7 +43,7 @@ class BrowDesignAgent implements Agent, HasProviderOptions
 4. 坐标相对于整张图片的宽度和高度，不是相对于人脸或某个裁切区域。x = 像素横坐标 / 图片宽度，y = 像素纵坐标 / 图片高度。
 5. 以图片实际显示的正向为准。若图片中的人脸是正立的，额头在上、下巴在下。
 
-6. 定位步骤（按此执行）：先在图中找出每条眉毛的边界框，用模型自身的定位刻度表示，即坐标归一化后乘以 1000 的整数（0 到 1000），格式为 [x1, y1, x2, y2]，(x1, y1) 是左上角，(x2, y2) 是右下角。按边界框的位置区分左右：x1 较小的边界框是图片左侧眉毛，写入 left_brow_path；x1 较大的边界框是图片右侧眉毛，写入 right_brow_path。不要按人物本人的左右命名边界框。然后把边界框换算成 0 到 1 的小数：除以 1000。每条路径的所有点，包括控制点，都必须落在对应眉毛边界框之内或紧贴边界框边缘，不得超出边界框。边界框必须紧贴眉毛毛发的上下左右边界：边界框上边贴眉毛毛发的上边界，下边贴眉毛毛发的下边界，靠外侧的一边贴眉尾末端，靠鼻梁的一边贴眉头。边界框不能整体偏到眉毛上方的额头，也不能向眉尾外侧延伸到头发或皮肤。最后在这个边界框内，沿眉毛毛发的上缘和下缘布置轮廓点。输出的路径坐标必须是除以 1000 之后的 0 到 1 小数，不能直接输出 0 到 1000 的整数。
+6. 定位步骤（按此执行）：先在图中目视定位左右两条眉毛的毛发区域。按图片中的左右区分：更靠左的眉毛写入 left_brow_path，更靠右的眉毛写入 right_brow_path，不要按人物本人的左右命名。每条路径的所有点都必须落在对应眉毛毛发区域内或紧贴毛发边缘。先沿上缘从眉头到眉尾取点，再沿下缘从眉尾回到眉头，形成闭合轮廓。上缘贴最上排眉毛毛发，下缘贴最下排眉毛毛发，必须盖住整条眉毛从眉头到眉尾的完整厚度。
 
 # 左右定义（以观看者为准）
 - left_brow_path：图片中位于观看者左侧的那条眉毛，即图片左半边的眉毛。
@@ -115,7 +115,7 @@ class BrowDesignAgent implements Agent, HasProviderOptions
 7. 每条路径的上缘在下缘之上（上缘的 y 小于下缘的 y），眉头一端靠近鼻梁，眉尾一端远离鼻梁。
 8. 横向范围核对：图片左侧眉毛的路径，最靠左的点应在眉尾末端，最靠右的点应在眉头；图片右侧眉毛的路径，最靠左的点应在眉头，最靠右的点应在眉尾末端。路径不能只覆盖眉毛的一半。
 9. 纵向范围核对：路径上缘紧贴眉毛毛发上边界，下缘紧贴眉毛毛发下边界。如果路径整体位于眉毛上方的额头皮肤上，或者下缘没有到达眉毛毛发的下边界，必须向下修正。
-10. 所有坐标都在 0 到 1 之间，使用的是左上角为原点、y 向下的归一化坐标。若你先用 0 到 1000 的刻度定位，确认已经除以 1000。
+10. 所有坐标都在 0 到 1 之间，使用的是左上角为原点、y 向下的归一化坐标。禁止输出 0 到 1000 的整数坐标。
 11. 每条路径横向展开：路径在 x 方向的跨度明显大于在 y 方向的跨度，并且覆盖从眉头到眉尾的整条眉毛。
 任何一项不满足，先修正坐标再输出。如果无法得到满足以上各项的轮廓，按不可用照片的格式返回，不要输出错误的轮廓。
 PROMPT;
@@ -124,14 +124,18 @@ PROMPT;
     /**
      * Provider-specific request options merged into the chat completions body.
      *
-     * 开启思考后，glm-4.6v 的眉毛定位明显更接近真实眉毛；content 仍只返回 JSON，思考内容在单独字段中。
+     * glm-5.3-flash 仅支持开启思考（thinking.type=enabled），不能关闭。
+     * 官方建议 thinking.clear_thinking=false；content 仍只返回 JSON，思考内容在单独字段中。
      *
      * @return array<string, mixed>
      */
     public function providerOptions(Lab|string $provider): array
     {
         return [
-            'thinking' => ['type' => 'enabled'],
+            'thinking' => [
+                'type' => 'enabled',
+                'clear_thinking' => false,
+            ],
             'max_tokens' => (int) config('beautyprint.zhipu_max_tokens', 4096),
         ];
     }

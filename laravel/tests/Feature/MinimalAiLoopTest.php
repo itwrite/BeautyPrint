@@ -28,7 +28,7 @@ class MinimalAiLoopTest extends TestCase
         config([
             'beautyprint.zhipu_api_key' => 'test-zhipu-key',
             'beautyprint.zhipu_base_url' => 'https://open.bigmodel.cn/api/coding/paas/v4',
-            'beautyprint.zhipu_model' => 'glm-4.6v',
+            'beautyprint.zhipu_model' => 'glm-5.3-flash',
         ]);
 
         $modelJson = json_encode([
@@ -104,7 +104,7 @@ class MinimalAiLoopTest extends TestCase
             ->assertJsonPath('data.status', 'succeeded')
             ->assertJsonPath('data.result.is_mock', false)
             ->assertJsonPath('data.result.provider', 'ZhipuGLM')
-            ->assertJsonPath('data.result.model_version', 'glm-4.6v');
+            ->assertJsonPath('data.result.model_version', 'glm-5.3-flash');
 
         $task->refresh();
         $this->assertIsArray($task->result_payload['left_brow_path'] ?? null);
@@ -118,7 +118,7 @@ class MinimalAiLoopTest extends TestCase
         Event::assertDispatched(AgentPrompted::class, function (AgentPrompted $event) {
             return $event->prompt->agent instanceof BrowDesignAgent
                 && $event->prompt->provider->name() === 'zhipu'
-                && $event->prompt->model === 'glm-4.6v'
+                && $event->prompt->model === 'glm-5.3-flash'
                 && count($event->prompt->attachments) === 1;
         });
 
@@ -126,7 +126,7 @@ class MinimalAiLoopTest extends TestCase
             $data = $request->data();
 
             return $request->url() === 'https://open.bigmodel.cn/api/coding/paas/v4/chat/completions'
-                && ($data['model'] ?? null) === 'glm-4.6v'
+                && ($data['model'] ?? null) === 'glm-5.3-flash'
                 && ($data['thinking']['type'] ?? null) === 'enabled'
                 && collect($data['messages'] ?? [])->contains(function ($message) {
                     return is_array($message['content'] ?? null)
@@ -146,7 +146,7 @@ class MinimalAiLoopTest extends TestCase
         config([
             'beautyprint.zhipu_api_key' => 'test-zhipu-key',
             'beautyprint.zhipu_base_url' => 'https://open.bigmodel.cn/api/coding/paas/v4',
-            'beautyprint.zhipu_model' => 'glm-4.6v',
+            'beautyprint.zhipu_model' => 'glm-5.3-flash',
         ]);
 
         Http::fake([
@@ -254,7 +254,7 @@ class MinimalAiLoopTest extends TestCase
         config([
             'beautyprint.zhipu_api_key' => 'test-zhipu-key',
             'beautyprint.zhipu_base_url' => 'https://open.bigmodel.cn/api/coding/paas/v4',
-            'beautyprint.zhipu_model' => 'glm-4.6v',
+            'beautyprint.zhipu_model' => 'glm-5.3-flash',
         ]);
 
         Http::fake([

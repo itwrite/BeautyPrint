@@ -33,7 +33,7 @@ class AiTaskDispatcher
         $task->status = AiTask::STATUS_PROCESSING;
         $task->request_payload = [
             'provider' => ZhipuBrowGenerator::PROVIDER_NAME,
-            'model' => (string) config('beautyprint.zhipu_model', 'glm-4.6v'),
+            'model' => (string) config('beautyprint.zhipu_model', 'glm-5.3-flash'),
             'template_id' => $task->template_id ?? 'natural_brow',
             'template_version' => $task->template_version ?? '1.0',
             'customer_photo_id' => $task->customer_photo_id,

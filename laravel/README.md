@@ -4,7 +4,7 @@
 
 ## AI 眉形生成
 
-Queue Worker 执行 `SubmitAiTaskJob`：读取本地已存照片，交给 **Laravel AI SDK 眉形设计助手** `App\Ai\Agents\BrowDesignAgent`（`laravel/ai`），由助手把照片作为图片附件发给智谱 Coding 接口（默认 `glm-4.6v`），再校验左右眉归一化路径后写入 `ai_tasks`。
+Queue Worker 执行 `SubmitAiTaskJob`：读取本地已存照片，交给 **Laravel AI SDK 眉形设计助手** `App\Ai\Agents\BrowDesignAgent`（`laravel/ai`），由助手把照片作为图片附件发给智谱 Coding 接口（默认 `glm-5.3-flash`），再校验左右眉归一化路径后写入 `ai_tasks`。
 
 环境变量（写在 gitignored 的 `.env`）：
 
@@ -12,7 +12,7 @@ Queue Worker 执行 `SubmitAiTaskJob`：读取本地已存照片，交给 **Lara
 |---|---|
 | `ZHIPU_API_KEY` | 智谱 API Key（必填才能真实生成） |
 | `ZHIPU_BASE_URL` | 默认 `https://open.bigmodel.cn/api/coding/paas/v4` |
-| `ZHIPU_MODEL` | 默认 `glm-4.6v` |
+| `ZHIPU_MODEL` | 默认 `glm-5.3-flash` |
 
 调用方式：使用官方 Laravel AI SDK（`laravel/ai` ^1.7，支持 Laravel 12）。
 

@@ -55,7 +55,7 @@ class ZhipuBrowGenerator
             'left_brow_path' => $left,
             'right_brow_path' => $right,
             'confidence' => $confidence,
-            'model_version' => (string) config('beautyprint.zhipu_model', 'glm-4.6v'),
+            'model_version' => (string) config('beautyprint.zhipu_model', 'glm-5.3-flash'),
             'provider' => self::PROVIDER_NAME,
             'is_mock' => false,
         ];
@@ -128,7 +128,7 @@ class ZhipuBrowGenerator
      */
     private function callZhipu(string $apiKey, string $bytes, string $mime, string $prompt): string
     {
-        $model = (string) config('beautyprint.zhipu_model', 'glm-4.6v');
+        $model = (string) config('beautyprint.zhipu_model', 'glm-5.3-flash');
         $timeout = (int) config('beautyprint.zhipu_timeout_seconds', 90);
 
         try {
