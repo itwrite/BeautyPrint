@@ -66,8 +66,15 @@ final class APIClient: @unchecked Sendable {
         return try await send(request)
     }
 
-    func getJSON<T: Decodable>(_ path: String) async throws -> T {
-        let request = try makeRequest(path: path, method: "GET", authorized: true)
+    func patchJSON<T: Decodable>(_ path: String, body: [String: Any]) async throws -> T {
+        var request = try makeRequest(path: path, method: "PATCH", authorized: true)
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        return try await send(request)
+    }
+
+    func getJSON<T: Decodable>(_ path: String, query: [String: String] = [:]) async throws -> T {
+        let request = try makeRequest(path: path, method: "GET", authorized: true, query: query)
         return try await send(request)
     }
 
@@ -86,9 +93,15 @@ final class APIClient: @unchecked Sendable {
         return try await send(request)
     }
 
-    private func makeRequest(path: String, method: String, authorized: Bool) throws -> URLRequest {
+    private func makeRequest(path: String, method: String, authorized: Bool, query: [String: String] = [:]) throws -> URLRequest {
         let trimmed = path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        let url = baseURLBox.get().appendingPathComponent(trimmed)
+        guard var components = URLComponents(url: baseURLBox.get().appendingPathComponent(trimmed), resolvingAgainstBaseURL: false) else {
+            throw APIError.invalidResponse
+        }
+        if !query.isEmpty {
+            components.queryItems = query.map { URLQueryItem(name: $0.key, value: $0.value) }
+        }
+        guard let url = components.url else { throw APIError.invalidResponse }
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")

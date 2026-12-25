@@ -8,7 +8,7 @@ struct RootView: View {
             if environment.authStore.token == nil {
                 LoginView()
             } else {
-                MinimalLoopView()
+                HomeView()
             }
         }
     }

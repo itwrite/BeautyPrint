@@ -17,8 +17,10 @@ Route::prefix('v1')->group(function () {
         Route::get('/customers', [CustomerController::class, 'index']);
         Route::post('/customers', [CustomerController::class, 'store']);
         Route::get('/customers/{customer}', [CustomerController::class, 'show']);
+        Route::patch('/customers/{customer}', [CustomerController::class, 'update']);
         Route::post('/customers/{customer}/photos', [CustomerPhotoController::class, 'store']);
 
+        Route::get('/designs', [DesignController::class, 'index']);
         Route::post('/designs', [DesignController::class, 'store']);
         Route::get('/designs/{design}', [DesignController::class, 'show']);
         Route::post('/designs/{design}/ai-generate', [DesignController::class, 'aiGenerate']);

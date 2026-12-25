@@ -10,63 +10,57 @@ struct MinimalLoopView: View {
     @State private var showServerSettings = false
 
     var body: some View {
-        NavigationStack {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Minimal loop (Laravel only)")
-                    .font(.headline)
-                Text("Upload → create task → poll result. AI output from MockProvider is not a real model result.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 12) {
+            Text("最小闭环（仅调用 Laravel）")
+                .font(.headline)
+            Text("上传 → 创建任务 → 轮询结果。MockProvider 的输出不是真实模型结果。")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
 
-                PhotosPicker(selection: $pickerItem, matching: .images) {
-                    Label(selectedImageData == nil ? "Pick a photo" : "Photo selected", systemImage: "photo")
-                }
-                .onChange(of: pickerItem) { item in
-                    Task {
-                        if let item, let data = try? await item.loadTransferable(type: Data.self) {
-                            selectedImageData = data
-                        }
-                    }
-                }
-
-                Button(busy ? "Running…" : "Run minimal loop") {
-                    Task { await runLoop() }
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(busy || selectedImageData == nil)
-
-                Button("Sign out", role: .destructive) {
-                    environment.authStore.clear()
-                }
-
-                ScrollView {
-                    LazyVStack(alignment: .leading) {
-                        ForEach(Array(log.enumerated()), id: \.offset) { _, line in
-                            Text(line).font(.system(.footnote, design: .monospaced))
-                        }
+            PhotosPicker(selection: $pickerItem, matching: .images) {
+                Label(selectedImageData == nil ? "选择照片" : "已选择照片", systemImage: "photo")
+            }
+            .onChange(of: pickerItem) { item in
+                Task {
+                    if let item, let data = try? await item.loadTransferable(type: Data.self) {
+                        selectedImageData = data
                     }
                 }
             }
-            .padding()
-            .navigationTitle("Loop")
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("接口地址") {
-                        showServerSettings = true
+
+            Button(busy ? "运行中…" : "运行最小闭环") {
+                Task { await runLoop() }
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(busy || selectedImageData == nil)
+
+            ScrollView {
+                LazyVStack(alignment: .leading) {
+                    ForEach(Array(log.enumerated()), id: \.offset) { _, line in
+                        Text(line).font(.system(.footnote, design: .monospaced))
                     }
                 }
             }
-            .sheet(isPresented: $showServerSettings) {
-                NavigationStack {
-                    Form {
-                        APIAddressEditor()
-                    }
-                    .navigationTitle("接口地址")
-                    .toolbar {
-                        ToolbarItem(placement: .navigationBarTrailing) {
-                            Button("完成") {
-                                showServerSettings = false
-                            }
+        }
+        .padding()
+        .navigationTitle("Loop")
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button("接口地址") {
+                    showServerSettings = true
+                }
+            }
+        }
+        .sheet(isPresented: $showServerSettings) {
+            NavigationStack {
+                Form {
+                    APIAddressEditor()
+                }
+                .navigationTitle("接口地址")
+                .toolbar {
+                    ToolbarItem(placement: .navigationBarTrailing) {
+                        Button("完成") {
+                            showServerSettings = false
                         }
                     }
                 }

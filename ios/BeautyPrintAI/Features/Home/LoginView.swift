@@ -57,16 +57,16 @@ struct LoginView: View {
         NavigationStack {
             Form {
                 APIAddressEditor()
-                Section("Laravel login") {
-                    TextField("Email", text: $email)
+                Section("登录") {
+                    TextField("邮箱", text: $email)
                         .textInputAutocapitalization(.never)
                         .keyboardType(.emailAddress)
-                    SecureField("Password", text: $password)
+                    SecureField("密码", text: $password)
                 }
                 if let errorText {
                     Text(errorText).foregroundStyle(.red)
                 }
-                Button(busy ? "Signing in…" : "Sign in") {
+                Button(busy ? "登录中…" : "登录") {
                     Task { await signIn() }
                 }
                 .disabled(busy)

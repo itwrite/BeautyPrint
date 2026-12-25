@@ -11,6 +11,8 @@ final class AppEnvironment: ObservableObject {
 
     @Published private(set) var apiBaseURLString: String
 
+    private var cancellables = Set<AnyCancellable>()
+
     init() {
         let saved = UserDefaults.standard.string(forKey: Self.defaultsKey)
         let resolved = Self.normalizedAPIBaseURL(saved ?? Self.defaultAPIBaseURL)
@@ -20,6 +22,14 @@ final class AppEnvironment: ObservableObject {
         self.authStore = authStore
         self.apiClient = apiClient
         self.apiBaseURLString = resolved.absoluteString
+
+        // RootView reads authStore.token through this environment object.
+        // Forward nested ObservableObject changes so login/logout refresh immediately.
+        authStore.objectWillChange
+            .sink { [weak self] _ in
+                self?.objectWillChange.send()
+            }
+            .store(in: &cancellables)
     }
 
     /// Saves a new Laravel API address. Returns an error message when the text is not a usable URL.

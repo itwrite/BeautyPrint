@@ -16,6 +16,39 @@ class DesignController extends Controller
 {
     use ApiResponses;
 
+    public function index(Request $request)
+    {
+        $data = $request->validate([
+            'customer_id' => ['nullable', 'integer'],
+            'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        $limit = $data['limit'] ?? 20;
+
+        $query = Design::query()
+            ->where('user_id', $request->user()->id)
+            ->with('customer:id,name')
+            ->orderByDesc('id');
+
+        if (! empty($data['customer_id'])) {
+            $query->where('customer_id', $data['customer_id']);
+        }
+
+        $designs = $query->limit($limit)->get()->map(fn (Design $design) => [
+            'id' => $design->id,
+            'customer_id' => $design->customer_id,
+            'customer_photo_id' => $design->customer_photo_id,
+            'customer_name' => $design->customer?->name,
+            'title' => $design->title,
+            'status' => $design->status,
+            'current_revision' => $design->current_revision,
+            'created_at' => optional($design->created_at)?->toIso8601String(),
+            'updated_at' => optional($design->updated_at)?->toIso8601String(),
+        ]);
+
+        return $this->ok($designs);
+    }
+
     public function store(Request $request)
     {
         $data = $request->validate([

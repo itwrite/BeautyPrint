@@ -18,18 +18,37 @@ struct UserDTO: Decodable, Identifiable {
     let email: String
 }
 
-struct CustomerDTO: Decodable, Identifiable {
+struct CustomerDTO: Decodable, Identifiable, Hashable {
     let id: Int
     let name: String
     let phone: String?
+    let notes: String?
+    let createdAt: String?
+    let updatedAt: String?
+    let photos: [PhotoDTO]?
+    let designs: [DesignDTO]?
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case name
+        case phone
+        case notes
+        case createdAt = "created_at"
+        case updatedAt = "updated_at"
+        case photos
+        case designs
+    }
 }
 
-struct PhotoDTO: Decodable, Identifiable {
+struct PhotoDTO: Decodable, Identifiable, Hashable {
     let id: Int
     let customerId: Int?
     let mimeType: String?
     let widthPx: Int?
     let heightPx: Int?
+    let byteSize: Int?
+    let originalFilename: String?
+    let createdAt: String?
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -37,22 +56,33 @@ struct PhotoDTO: Decodable, Identifiable {
         case mimeType = "mime_type"
         case widthPx = "width_px"
         case heightPx = "height_px"
+        case byteSize = "byte_size"
+        case originalFilename = "original_filename"
+        case createdAt = "created_at"
     }
 }
 
-struct DesignDTO: Decodable, Identifiable {
+struct DesignDTO: Decodable, Identifiable, Hashable {
     let id: Int
     let customerId: Int
     let customerPhotoId: Int?
+    let customerName: String?
     let title: String?
     let status: String
+    let currentRevision: Int?
+    let createdAt: String?
+    let updatedAt: String?
 
     enum CodingKeys: String, CodingKey {
         case id
         case customerId = "customer_id"
         case customerPhotoId = "customer_photo_id"
+        case customerName = "customer_name"
         case title
         case status
+        case currentRevision = "current_revision"
+        case createdAt = "created_at"
+        case updatedAt = "updated_at"
     }
 }
 
