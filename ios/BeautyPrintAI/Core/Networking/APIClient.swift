@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 
 enum APIError: Error, LocalizedError {
     case invalidResponse
@@ -88,6 +89,8 @@ final class APIClient: @unchecked Sendable {
     }
 
     func uploadPhoto<T: Decodable>(_ path: String, imageData: Data, filename: String = "photo.jpg") async throws -> T {
+        // Shared by every upload path. Recompress here so drafts saved at full camera size also fit PHP's upload limit.
+        let uploadData = ImageProcessing.uploadJPEG(from: imageData)
         let boundary = "Boundary-\(UUID().uuidString)"
         var request = try makeRequest(path: path, method: "POST", authorized: true)
         request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
@@ -96,7 +99,7 @@ final class APIClient: @unchecked Sendable {
         body.append("--\(boundary)\r\n".data(using: .utf8)!)
         body.append("Content-Disposition: form-data; name=\"photo\"; filename=\"\(filename)\"\r\n".data(using: .utf8)!)
         body.append("Content-Type: image/jpeg\r\n\r\n".data(using: .utf8)!)
-        body.append(imageData)
+        body.append(uploadData)
         body.append("\r\n--\(boundary)--\r\n".data(using: .utf8)!)
         request.httpBody = body
         return try await send(request)
