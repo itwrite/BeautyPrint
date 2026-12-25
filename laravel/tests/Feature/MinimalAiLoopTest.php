@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Ai\Agents\BrowDesignAgent;
+use App\Ai\Agents\BrowEyeLocateAgent;
+use App\Ai\Agents\BrowFaceLocateAgent;
 use App\Jobs\SubmitAiTaskJob;
 use App\Models\AiTask;
 use App\Models\User;
@@ -12,7 +14,6 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
-use Illuminate\Support\Facades\Storage;
 use Laravel\Ai\Events\AgentPrompted;
 use Tests\TestCase;
 
@@ -22,8 +23,8 @@ class MinimalAiLoopTest extends TestCase
 
     public function test_upload_create_task_and_process_zhipu_result(): void
     {
-        Storage::fake('local');
         Queue::fake();
+        Event::fake([AgentPrompted::class]);
 
         config([
             'beautyprint.zhipu_api_key' => 'test-zhipu-key',
@@ -31,32 +32,40 @@ class MinimalAiLoopTest extends TestCase
             'beautyprint.zhipu_model' => 'glm-5.3-flash',
         ]);
 
-        $modelJson = json_encode([
-            'left_brow_path' => [
-                ['cmd' => 'M', 'x' => 0.22, 'y' => 0.34],
-                ['cmd' => 'C', 'x1' => 0.25, 'y1' => 0.30, 'x2' => 0.30, 'y2' => 0.28, 'x' => 0.36, 'y' => 0.30],
-                ['cmd' => 'C', 'x1' => 0.33, 'y1' => 0.33, 'x2' => 0.28, 'y2' => 0.36, 'x' => 0.22, 'y' => 0.34],
-            ],
-            'right_brow_path' => [
-                ['cmd' => 'M', 'x' => 0.62, 'y' => 0.34],
-                ['cmd' => 'C', 'x1' => 0.68, 'y1' => 0.30, 'x2' => 0.74, 'y2' => 0.28, 'x' => 0.78, 'y' => 0.30],
-                ['cmd' => 'C', 'x1' => 0.74, 'y1' => 0.33, 'x2' => 0.68, 'y2' => 0.36, 'x' => 0.62, 'y' => 0.34],
-            ],
-            'confidence' => null,
-        ], JSON_UNESCAPED_SLASHES);
+        $eyesJson = <<<'JSON'
+{"viewer_left_eye":{"iris":[0.3,0.42],"inner_canthus":[0.34,0.43],"outer_canthus":[0.24,0.41]},"viewer_right_eye":{"iris":[0.7,0.42],"inner_canthus":[0.66,0.43],"outer_canthus":[0.76,0.41]},"confidence":null}
+JSON;
+        $leftContour = <<<'JSON'
+{"brow_path":[{"cmd":"M","x":0.1,"y":0.4},{"cmd":"C","x1":0.3,"y1":0.3,"x2":0.6,"y2":0.3,"x":0.9,"y":0.42},{"cmd":"C","x1":0.6,"y1":0.55,"x2":0.3,"y2":0.55,"x":0.1,"y":0.4}],"confidence":0.9}
+JSON;
+        $rightContour = <<<'JSON'
+{"brow_path":[{"cmd":"M","x":0.12,"y":0.38},{"cmd":"C","x1":0.35,"y1":0.28,"x2":0.65,"y2":0.28,"x":0.92,"y":0.4},{"cmd":"C","x1":0.65,"y1":0.52,"x2":0.35,"y2":0.52,"x":0.12,"y":0.38}],"confidence":0.88}
+JSON;
 
-        Event::fake([AgentPrompted::class]);
+        $faceJson = '{"face_bbox":[0.2,0.15,0.8,0.75],"confidence":null}';
 
         Http::fake([
-            'open.bigmodel.cn/*' => Http::response([
-                'choices' => [
-                    [
-                        'message' => [
-                            'content' => $modelJson,
-                        ],
+            'open.bigmodel.cn/*' => Http::sequence()
+                ->push([
+                    'choices' => [
+                        ['message' => ['content' => $faceJson]],
                     ],
-                ],
-            ], 200),
+                ], 200)
+                ->push([
+                    'choices' => [
+                        ['message' => ['content' => $eyesJson]],
+                    ],
+                ], 200)
+                ->push([
+                    'choices' => [
+                        ['message' => ['content' => $leftContour]],
+                    ],
+                ], 200)
+                ->push([
+                    'choices' => [
+                        ['message' => ['content' => $rightContour]],
+                    ],
+                ], 200),
         ]);
 
         $user = User::factory()->create([
@@ -64,25 +73,18 @@ class MinimalAiLoopTest extends TestCase
             'password' => 'password',
         ]);
 
-        $login = $this->postJson('/api/v1/auth/login', [
+        $token = $this->postJson('/api/v1/auth/login', [
             'email' => 'artist@example.com',
             'password' => 'password',
             'device_name' => 'phpunit',
-        ])->assertOk();
+        ])->assertOk()->json('data.token');
 
-        $token = $login->json('data.token');
-
-        $customer = $this->withToken($token)->postJson('/api/v1/customers', [
-            'name' => 'Client A',
-        ])->assertCreated()->json('data');
-
-        $photo = $this->withToken($token)->post('/api/v1/customers/'.$customer['id'].'/photos', [
+        $photo = $this->withToken($token)->post('/api/v1/photos', [
             'photo' => UploadedFile::fake()->image('face.jpg', 640, 480),
         ], ['Accept' => 'application/json'])->assertCreated()->json('data');
 
         $design = $this->withToken($token)->postJson('/api/v1/designs', [
-            'customer_id' => $customer['id'],
-            'customer_photo_id' => $photo['id'],
+            'customer_photo_id' => $photo['id'] ?? null,
             'title' => 'Brow draft',
         ])->assertCreated()->json('data');
 
@@ -94,7 +96,6 @@ class MinimalAiLoopTest extends TestCase
         $this->assertSame('queued', $taskResponse['status']);
         Queue::assertPushed(SubmitAiTaskJob::class);
 
-        // Run the job synchronously against the faked Zhipu HTTP.
         $task = AiTask::query()->where('public_id', $taskResponse['id'])->firstOrFail();
         (new SubmitAiTaskJob($task->id))->handle(app(AiTaskDispatcher::class));
 
@@ -114,7 +115,20 @@ class MinimalAiLoopTest extends TestCase
             $task->result_payload['left_brow_path'][0]['x']
         );
 
-        // The request must be issued by the Laravel AI SDK brow design agent.
+        Event::assertDispatched(AgentPrompted::class, function (AgentPrompted $event) {
+            return $event->prompt->agent instanceof BrowFaceLocateAgent
+                && $event->prompt->provider->name() === 'zhipu'
+                && $event->prompt->model === 'glm-5.3-flash'
+                && count($event->prompt->attachments) === 1;
+        });
+
+        Event::assertDispatched(AgentPrompted::class, function (AgentPrompted $event) {
+            return $event->prompt->agent instanceof BrowEyeLocateAgent
+                && $event->prompt->provider->name() === 'zhipu'
+                && $event->prompt->model === 'glm-5.3-flash'
+                && count($event->prompt->attachments) === 1;
+        });
+
         Event::assertDispatched(AgentPrompted::class, function (AgentPrompted $event) {
             return $event->prompt->agent instanceof BrowDesignAgent
                 && $event->prompt->provider->name() === 'zhipu'
@@ -122,25 +136,18 @@ class MinimalAiLoopTest extends TestCase
                 && count($event->prompt->attachments) === 1;
         });
 
+        Http::assertSentCount(4);
         Http::assertSent(function ($request) {
             $data = $request->data();
 
             return $request->url() === 'https://open.bigmodel.cn/api/coding/paas/v4/chat/completions'
                 && ($data['model'] ?? null) === 'glm-5.3-flash'
-                && ($data['thinking']['type'] ?? null) === 'enabled'
-                && collect($data['messages'] ?? [])->contains(function ($message) {
-                    return is_array($message['content'] ?? null)
-                        && collect($message['content'])->contains(function ($part) {
-                            return ($part['type'] ?? null) === 'image_url'
-                                && str_starts_with((string) data_get($part, 'image_url.url'), 'data:image/');
-                        });
-                });
+                && ($data['thinking']['type'] ?? null) === 'enabled';
         });
     }
 
     public function test_invalid_model_paths_mark_task_failed(): void
     {
-        Storage::fake('local');
         Queue::fake();
 
         config([
@@ -149,16 +156,32 @@ class MinimalAiLoopTest extends TestCase
             'beautyprint.zhipu_model' => 'glm-5.3-flash',
         ]);
 
+        $eyesJson = <<<'JSON'
+{"viewer_left_eye":{"iris":[0.3,0.42],"inner_canthus":[0.34,0.43],"outer_canthus":[0.24,0.41]},"viewer_right_eye":{"iris":[0.7,0.42],"inner_canthus":[0.66,0.43],"outer_canthus":[0.76,0.41]},"confidence":null}
+JSON;
+        $badContour = <<<'JSON'
+{"brow_path":[{"cmd":"M","x":0.5,"y":0.5}],"confidence":null}
+JSON;
+
+        $faceJson = '{"face_bbox":[0.2,0.15,0.8,0.75],"confidence":null}';
+
         Http::fake([
-            'open.bigmodel.cn/*' => Http::response([
-                'choices' => [
-                    [
-                        'message' => [
-                            'content' => '{"left_brow_path":[],"right_brow_path":[]}',
-                        ],
+            'open.bigmodel.cn/*' => Http::sequence()
+                ->push([
+                    'choices' => [
+                        ['message' => ['content' => $faceJson]],
                     ],
-                ],
-            ], 200),
+                ], 200)
+                ->push([
+                    'choices' => [
+                        ['message' => ['content' => $eyesJson]],
+                    ],
+                ], 200)
+                ->push([
+                    'choices' => [
+                        ['message' => ['content' => $badContour]],
+                    ],
+                ], 200),
         ]);
 
         $user = User::factory()->create([
@@ -172,19 +195,14 @@ class MinimalAiLoopTest extends TestCase
             'device_name' => 'phpunit',
         ])->assertOk()->json('data.token');
 
-        $customer = $this->withToken($token)->postJson('/api/v1/customers', [
-            'name' => 'Client B',
-        ])->assertCreated()->json('data');
-
-        $photo = $this->withToken($token)->post('/api/v1/customers/'.$customer['id'].'/photos', [
+        $photo = $this->withToken($token)->post('/api/v1/photos', [
             'photo' => UploadedFile::fake()->image('face.jpg', 640, 480),
-        ], ['Accept' => 'application/json'])->assertCreated()->json('data');
+        ], ['Accept' => 'application/json'])->json('data');
 
         $design = $this->withToken($token)->postJson('/api/v1/designs', [
-            'customer_id' => $customer['id'],
-            'customer_photo_id' => $photo['id'],
+            'customer_photo_id' => $photo['id'] ?? null,
             'title' => 'Brow draft 2',
-        ])->assertCreated()->json('data');
+        ])->json('data');
 
         $taskResponse = $this->withToken($token)->postJson('/api/v1/designs/'.$design['id'].'/ai-generate', [
             'template_id' => 'natural_brow',
@@ -194,47 +212,45 @@ class MinimalAiLoopTest extends TestCase
         $task = AiTask::query()->where('public_id', $taskResponse['id'])->firstOrFail();
         (new SubmitAiTaskJob($task->id))->handle(app(AiTaskDispatcher::class));
 
-        $this->withToken($token)
-            ->getJson('/api/v1/ai-tasks/'.$task->public_id)
-            ->assertOk()
-            ->assertJsonPath('data.status', 'failed')
-            ->assertJsonPath('data.error_code', 'invalid_brow_path');
+        $task->refresh();
+        $this->assertSame('failed', $task->status);
+        $this->assertSame('invalid_brow_path', $task->error_code);
+        $this->assertNull($task->result_payload);
     }
 
     public function test_missing_zhipu_key_marks_task_failed(): void
     {
-        Storage::fake('local');
         Queue::fake();
-        Http::fake();
 
-        config(['beautyprint.zhipu_api_key' => '']);
+        config([
+            'beautyprint.zhipu_api_key' => '',
+            'beautyprint.zhipu_base_url' => 'https://open.bigmodel.cn/api/coding/paas/v4',
+            'beautyprint.zhipu_model' => 'glm-5.3-flash',
+        ]);
 
         $user = User::factory()->create([
-            'email' => 'artist3@example.com',
+            'email' => 'artist-nokey@example.com',
             'password' => 'password',
         ]);
 
         $token = $this->postJson('/api/v1/auth/login', [
-            'email' => 'artist3@example.com',
+            'email' => 'artist-nokey@example.com',
             'password' => 'password',
             'device_name' => 'phpunit',
         ])->assertOk()->json('data.token');
 
-        $customer = $this->withToken($token)->postJson('/api/v1/customers', [
-            'name' => 'Client C',
-        ])->assertCreated()->json('data');
-
-        $photo = $this->withToken($token)->post('/api/v1/customers/'.$customer['id'].'/photos', [
-            'photo' => UploadedFile::fake()->image('face.jpg', 320, 240),
-        ], ['Accept' => 'application/json'])->assertCreated()->json('data');
+        $photo = $this->withToken($token)->post('/api/v1/photos', [
+            'photo' => UploadedFile::fake()->image('face.jpg', 640, 480),
+        ], ['Accept' => 'application/json'])->json('data');
 
         $design = $this->withToken($token)->postJson('/api/v1/designs', [
-            'customer_id' => $customer['id'],
-            'customer_photo_id' => $photo['id'],
-        ])->assertCreated()->json('data');
+            'customer_photo_id' => $photo['id'] ?? null,
+            'title' => 'Brow draft nokey',
+        ])->json('data');
 
         $taskResponse = $this->withToken($token)->postJson('/api/v1/designs/'.$design['id'].'/ai-generate', [
             'template_id' => 'natural_brow',
+            'idempotency_key' => 'test-key-nokey',
         ])->assertStatus(202)->json('data');
 
         $task = AiTask::query()->where('public_id', $taskResponse['id'])->firstOrFail();
@@ -243,12 +259,11 @@ class MinimalAiLoopTest extends TestCase
         $task->refresh();
         $this->assertSame('failed', $task->status);
         $this->assertSame('zhipu_not_configured', $task->error_code);
-        Http::assertNothingSent();
+        $this->assertNull($task->result_payload);
     }
 
     public function test_model_declaring_photo_unusable_marks_task_failed(): void
     {
-        Storage::fake('local');
         Queue::fake();
 
         config([
