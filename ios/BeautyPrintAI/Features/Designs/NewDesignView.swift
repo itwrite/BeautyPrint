@@ -1,5 +1,5 @@
 import SwiftUI
-import PhotosUI
+import UIKit
 
 struct NewDesignView: View {
     @EnvironmentObject private var environment: AppEnvironment
@@ -11,13 +11,13 @@ struct NewDesignView: View {
     @State private var selectedCustomerId: Int?
     @State private var selectedCustomerName: String?
     @State private var title = ""
-    @State private var pickerItem: PhotosPickerItem?
-    @State private var imageData: Data?
+    @State private var captured: CapturedPhoto?
     @State private var errorText: String?
     @State private var busy = false
     @State private var createdDesignId: Int?
     @State private var navigateToDesign = false
     @State private var showCreateCustomer = false
+    @State private var showCapture = false
 
     var body: some View {
         Form {
@@ -41,18 +41,28 @@ struct NewDesignView: View {
                 }
             }
 
-            Section("方案") {
-                TextField("标题（可选）", text: $title)
-                PhotosPicker(selection: $pickerItem, matching: .images) {
-                    Label(imageData == nil ? "选择照片" : "已选择照片", systemImage: "photo")
-                }
-                .onChange(of: pickerItem) { item in
-                    Task {
-                        if let item, let data = try? await item.loadTransferable(type: Data.self) {
-                            imageData = data
-                        }
+            Section("照片") {
+                if let captured {
+                    Image(uiImage: captured.image)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxHeight: 220)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                    Text("本地草稿 \(captured.draft.id.prefix(8)) · \(captured.source == "camera" ? "拍摄" : "相册")")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Button("重新采集") { showCapture = true }
+                } else {
+                    Button {
+                        showCapture = true
+                    } label: {
+                        Label("拍摄或导入照片", systemImage: "camera.fill")
                     }
                 }
+            }
+
+            Section("方案") {
+                TextField("标题（可选）", text: $title)
             }
 
             if let errorText {
@@ -60,12 +70,12 @@ struct NewDesignView: View {
             }
 
             Section {
-                Button(busy ? "创建中…" : "创建设计") {
+                Button(busy ? "创建中…" : "上传并创建设计") {
                     Task { await create() }
                 }
-                .disabled(busy || selectedCustomerId == nil || imageData == nil)
+                .disabled(busy || selectedCustomerId == nil || captured == nil)
 
-                Text("创建后进入设计记录页。眉形编辑器尚未接入，不会打开虚假编辑界面。")
+                Text("确认后会先把本地草稿上传到 Laravel，再创建设计记录。眉形编辑器尚未接入。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -94,6 +104,16 @@ struct NewDesignView: View {
                 }
             }
         }
+        .fullScreenCover(isPresented: $showCapture) {
+            PhotoCaptureFlowView(
+                customerId: selectedCustomerId,
+                onCancel: { showCapture = false },
+                onComplete: { photo in
+                    captured = photo
+                    showCapture = false
+                }
+            )
+        }
         .task {
             if let preselectedCustomerId {
                 selectedCustomerId = preselectedCustomerId
@@ -113,13 +133,14 @@ struct NewDesignView: View {
     }
 
     private func create() async {
-        guard let customerId = selectedCustomerId, let imageData else { return }
+        guard let customerId = selectedCustomerId, let captured else { return }
         busy = true
         errorText = nil
         defer { busy = false }
         do {
             let useCase = CatalogUseCase(api: environment.apiClient)
-            let photo = try await useCase.uploadPhoto(customerId: customerId, jpegData: imageData)
+            let photo = try await useCase.uploadPhoto(customerId: customerId, jpegData: captured.jpegData)
+            LocalPhotoDraftStore.markUploaded(id: captured.draft.id, photoId: photo.id)
             let designTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
             let design = try await useCase.createDesign(
                 customerId: customerId,

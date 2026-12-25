@@ -46,3 +46,11 @@ Demo 账号：`demo@beautyprint.local` / `password`
 - Keychain 正式令牌存储（当前 UserDefaults 占位）
 - 人脸识别、眉形编辑器、真人预览、SVG/PDF、打印页
 - 照片缩略图（尚无对象存储签名 URL）
+
+## 照片采集（阶段一）
+
+- 入口：首页「新建设计」、客户详情「添加照片」。
+- 流程：授权确认 → 拍摄或相册导入 → 裁切/旋转 → 人工检查 → 确认。
+- 确认后写入本地草稿（Application Support/BeautyPrint/PhotoDrafts），再上传到 Laravel `POST /customers/{id}/photos`。
+- 照片检查页只做人工确认；人脸关键点与自动质量评分未接入（任务书第 18 条第 3 项待定）。
+

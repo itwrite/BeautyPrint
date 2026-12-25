@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct CustomerDetailView: View {
     @EnvironmentObject private var environment: AppEnvironment
@@ -9,6 +10,9 @@ struct CustomerDetailView: View {
     @State private var errorText: String?
     @State private var busy = false
     @State private var showEdit = false
+    @State private var showCapture = false
+    @State private var uploadingPhoto = false
+    @State private var localDrafts: [LocalPhotoDraft] = []
 
     var body: some View {
         List {
@@ -30,18 +34,42 @@ struct CustomerDetailView: View {
 
                 Section("照片") {
                     let photos = customer.photos ?? []
-                    if photos.isEmpty {
+                    if photos.isEmpty && localDrafts.isEmpty {
                         Text("还没有照片").foregroundStyle(.secondary)
-                    } else {
-                        ForEach(photos) { photo in
+                    }
+                    ForEach(photos) { photo in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(photo.originalFilename ?? "照片 #\(photo.id)")
+                            Text(photoMeta(photo))
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    ForEach(localDrafts.filter { $0.uploadedPhotoId == nil }) { draft in
+                        HStack(alignment: .top, spacing: 12) {
+                            if let data = LocalPhotoDraftStore.jpegData(for: draft),
+                               let image = UIImage(data: data) {
+                                Image(uiImage: image)
+                                    .resizable()
+                                    .scaledToFill()
+                                    .frame(width: 56, height: 72)
+                                    .clipped()
+                                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                            }
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(photo.originalFilename ?? "照片 #\(photo.id)")
-                                Text(photoMeta(photo))
+                                Text("本地草稿（未上传）")
+                                Text("\(draft.source) · \(draft.id.prefix(8))")
                                     .font(.footnote)
                                     .foregroundStyle(.secondary)
                             }
                         }
                     }
+                    Button {
+                        showCapture = true
+                    } label: {
+                        Label(uploadingPhoto ? "上传中…" : "添加照片", systemImage: "camera.fill")
+                    }
+                    .disabled(uploadingPhoto)
                 }
 
                 Section("历史设计") {
@@ -92,6 +120,16 @@ struct CustomerDetailView: View {
                 }
             }
         }
+        .fullScreenCover(isPresented: $showCapture) {
+            PhotoCaptureFlowView(
+                customerId: customerId,
+                onCancel: { showCapture = false },
+                onComplete: { photo in
+                    showCapture = false
+                    Task { await uploadCaptured(photo) }
+                }
+            )
+        }
         .refreshable { await load() }
         .task { await load() }
     }
@@ -107,15 +145,36 @@ struct CustomerDetailView: View {
         return "\(w)×\(h) · id \(photo.id)"
     }
 
+    private func refreshLocalDrafts() {
+        localDrafts = LocalPhotoDraftStore.loadAll().filter { $0.customerId == customerId }
+    }
+
     private func load() async {
         busy = true
         errorText = nil
         defer { busy = false }
+        refreshLocalDrafts()
         do {
             let useCase = CatalogUseCase(api: environment.apiClient)
             customer = try await useCase.getCustomer(id: customerId)
         } catch {
             errorText = error.localizedDescription
+        }
+    }
+
+    private func uploadCaptured(_ captured: CapturedPhoto) async {
+        uploadingPhoto = true
+        errorText = nil
+        defer { uploadingPhoto = false }
+        refreshLocalDrafts()
+        do {
+            let useCase = CatalogUseCase(api: environment.apiClient)
+            let photo = try await useCase.uploadPhoto(customerId: customerId, jpegData: captured.jpegData)
+            LocalPhotoDraftStore.markUploaded(id: captured.draft.id, photoId: photo.id)
+            await load()
+        } catch {
+            errorText = "照片已保存为本地草稿，但上传失败：\(error.localizedDescription)"
+            refreshLocalDrafts()
         }
     }
 }
