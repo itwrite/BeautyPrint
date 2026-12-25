@@ -7,13 +7,14 @@ API="http://127.0.0.1:${LARAVEL_PORT}/api/v1"
 IMG="$ROOT/.run/sample-face.jpg"
 
 mkdir -p "$ROOT/.run"
-python3 - <<'PY'
+python3 - "$IMG" <<'PY'
 from pathlib import Path
 import base64
+import sys
 jpeg = base64.b64decode(
     "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAn/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAG+f//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAQUCf//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQMBAT8Bf//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQIBAT8Bf//Z"
 )
-Path("/workspace/beautyprint/BeautyPrint/.run/sample-face.jpg").write_bytes(jpeg)
+Path(sys.argv[1]).write_bytes(jpeg)
 PY
 
 echo "== health =="
@@ -65,7 +66,7 @@ for i in $(seq 1 40); do
 done
 
 php -r '
-$j=json_decode(file_get_contents("/workspace/beautyprint/BeautyPrint/.run/e2e-task.json"), true);
+$j=json_decode(file_get_contents($argv[1]), true);
 $data=$j["data"];
 if (($data["status"] ?? "") !== "succeeded") { fwrite(STDERR, "E2E failed status=".($data["status"]??"?")."\n"); exit(1); }
 $isMock = $data["result"]["is_mock"] ?? false;
@@ -75,4 +76,4 @@ if (!$isMock || $provider !== "MockProvider") {
   fwrite(STDERR, "Expected MockProvider marked result\n"); exit(1);
 }
 echo "NOTE: MockProvider result is not a real AI brow design.\n";
-'
+' "$ROOT/.run/e2e-task.json"
