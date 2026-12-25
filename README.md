@@ -5,7 +5,7 @@
 | 目录 | 职责 |
 |---|---|
 | `ios/` | Swift + SwiftUI 原生客户端（只调 Laravel） |
-| `laravel/` | 业务后端、数据权威与智谱大模型调用（`/api/v1`） |
+| `laravel/` | 业务后端、数据权威，并通过 Laravel AI SDK 眉形设计助手调用智谱大模型（`/api/v1`） |
 | `contracts/` | 共用 schema / API 约定 |
 | `docs/` | 任务书与架构决策 |
 | `scripts/` | 本地安装与联调 |
@@ -13,7 +13,7 @@
 ## 架构边界
 
 - iOS → 只调用 Laravel
-- Laravel → 直接调用智谱 GLM 视觉大模型，落库 AI 任务结果
+- Laravel → Laravel AI SDK 眉形设计助手（`app/Ai/Agents/BrowDesignAgent`）调用智谱 GLM 视觉大模型，落库 AI 任务结果
 - 已移除独立的 Python AI 服务（见 `docs/decisions/2026-12-25-laravel-zhipu-direct.md`）
 
 ## 本机快速开始（Linux 开发机）
@@ -48,9 +48,9 @@ cd laravel && php artisan test --filter=MinimalAiLoopTest
 
 ## 当前完成情况
 
-已打通最小闭环（Laravel 直连智谱）：
+已打通最小闭环（Laravel AI SDK 助手调用智谱）：
 
-上传照片 → 创建 AI 任务 → Queue Worker 读本地照片 → 调用智谱 `glm-4.6v` → 校验眉形路径 → 查询结果。
+上传照片 → 创建 AI 任务 → Queue Worker 读本地照片 → 眉形设计助手经 Laravel AI SDK 调用智谱 `glm-4.6v` → 校验眉形路径 → 查询结果。
 
 成功结果：`provider: ZhipuGLM`、`is_mock: false`、`model_version` 为模型名。模型失败或路径不可用时任务标记为 `failed`，不会静默写成示意几何。
 

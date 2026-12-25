@@ -2,14 +2,18 @@
 
 namespace Tests\Feature;
 
+use App\Ai\Agents\BrowDesignAgent;
 use App\Jobs\SubmitAiTaskJob;
 use App\Models\AiTask;
 use App\Models\User;
+use App\Services\AiTaskDispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Laravel\Ai\Events\AgentPrompted;
 use Tests\TestCase;
 
 class MinimalAiLoopTest extends TestCase
@@ -40,6 +44,8 @@ class MinimalAiLoopTest extends TestCase
             ],
             'confidence' => null,
         ], JSON_UNESCAPED_SLASHES);
+
+        Event::fake([AgentPrompted::class]);
 
         Http::fake([
             'open.bigmodel.cn/*' => Http::response([
@@ -90,7 +96,7 @@ class MinimalAiLoopTest extends TestCase
 
         // Run the job synchronously against the faked Zhipu HTTP.
         $task = AiTask::query()->where('public_id', $taskResponse['id'])->firstOrFail();
-        (new SubmitAiTaskJob($task->id))->handle(app(\App\Services\AiTaskDispatcher::class));
+        (new SubmitAiTaskJob($task->id))->handle(app(AiTaskDispatcher::class));
 
         $this->withToken($token)
             ->getJson('/api/v1/ai-tasks/'.$task->public_id)
@@ -108,12 +114,27 @@ class MinimalAiLoopTest extends TestCase
             $task->result_payload['left_brow_path'][0]['x']
         );
 
+        // The request must be issued by the Laravel AI SDK brow design agent.
+        Event::assertDispatched(AgentPrompted::class, function (AgentPrompted $event) {
+            return $event->prompt->agent instanceof BrowDesignAgent
+                && $event->prompt->provider->name() === 'zhipu'
+                && $event->prompt->model === 'glm-4.6v'
+                && count($event->prompt->attachments) === 1;
+        });
+
         Http::assertSent(function ($request) {
             $data = $request->data();
 
             return $request->url() === 'https://open.bigmodel.cn/api/coding/paas/v4/chat/completions'
                 && ($data['model'] ?? null) === 'glm-4.6v'
-                && ($data['thinking']['type'] ?? null) === 'disabled';
+                && ($data['thinking']['type'] ?? null) === 'disabled'
+                && collect($data['messages'] ?? [])->contains(function ($message) {
+                    return is_array($message['content'] ?? null)
+                        && collect($message['content'])->contains(function ($part) {
+                            return ($part['type'] ?? null) === 'image_url'
+                                && str_starts_with((string) data_get($part, 'image_url.url'), 'data:image/');
+                        });
+                });
         });
     }
 
@@ -171,7 +192,7 @@ class MinimalAiLoopTest extends TestCase
         ])->assertStatus(202)->json('data');
 
         $task = AiTask::query()->where('public_id', $taskResponse['id'])->firstOrFail();
-        (new SubmitAiTaskJob($task->id))->handle(app(\App\Services\AiTaskDispatcher::class));
+        (new SubmitAiTaskJob($task->id))->handle(app(AiTaskDispatcher::class));
 
         $this->withToken($token)
             ->getJson('/api/v1/ai-tasks/'.$task->public_id)
@@ -217,7 +238,7 @@ class MinimalAiLoopTest extends TestCase
         ])->assertStatus(202)->json('data');
 
         $task = AiTask::query()->where('public_id', $taskResponse['id'])->firstOrFail();
-        (new SubmitAiTaskJob($task->id))->handle(app(\App\Services\AiTaskDispatcher::class));
+        (new SubmitAiTaskJob($task->id))->handle(app(AiTaskDispatcher::class));
 
         $task->refresh();
         $this->assertSame('failed', $task->status);

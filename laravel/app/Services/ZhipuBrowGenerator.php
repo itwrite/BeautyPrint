@@ -2,10 +2,14 @@
 
 namespace App\Services;
 
+use App\Ai\Agents\BrowDesignAgent;
 use App\Exceptions\BrowGenerationException;
 use App\Models\CustomerPhoto;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Storage;
+use Laravel\Ai\Exceptions\ProviderConnectionException;
+use Laravel\Ai\Files\Image;
 
 class ZhipuBrowGenerator
 {
@@ -116,62 +120,37 @@ class ZhipuBrowGenerator
             .'left_brow_path、right_brow_path、confidence(null)。';
     }
 
+    /**
+     * Ask the Laravel AI SDK brow design agent (BrowDesignAgent) to design brows from the photo.
+     * The agent talks to Zhipu through the SDK's openai-compatible provider configured as "zhipu".
+     */
     private function callZhipu(string $apiKey, string $bytes, string $mime, string $prompt): string
     {
-        $dataUrl = 'data:'.$mime.';base64,'.base64_encode($bytes);
         $model = (string) config('beautyprint.zhipu_model', 'glm-4.6v');
-        $base = rtrim((string) config('beautyprint.zhipu_base_url'), '/');
-        $url = $base.'/chat/completions';
         $timeout = (int) config('beautyprint.zhipu_timeout_seconds', 90);
 
-        $payload = [
-            'model' => $model,
-            'messages' => [
-                [
-                    'role' => 'user',
-                    'content' => [
-                        ['type' => 'image_url', 'image_url' => ['url' => $dataUrl]],
-                        ['type' => 'text', 'text' => $prompt],
-                    ],
-                ],
-            ],
-            'thinking' => ['type' => 'disabled'],
-            'temperature' => 0.1,
-            'max_tokens' => (int) config('beautyprint.zhipu_max_tokens', 4096),
-        ];
-
         try {
-            $response = Http::timeout($timeout)
-                ->withToken($apiKey)
-                ->acceptJson()
-                ->asJson()
-                ->post($url, $payload);
-        } catch (\Illuminate\Http\Client\ConnectionException $e) {
+            $response = (new BrowDesignAgent)->prompt(
+                $prompt,
+                attachments: [Image::fromBase64(base64_encode($bytes), $mime)],
+                provider: 'zhipu',
+                model: $model,
+                timeout: $timeout,
+            );
+        } catch (ProviderConnectionException|ConnectionException $e) {
             throw new BrowGenerationException('zhipu_timeout', '调用智谱大模型超时，请稍后重试。', $e);
-        }
-
-        if (! $response->successful()) {
-            $detail = $this->errorDetail($response->json(), $response->body(), $apiKey);
+        } catch (RequestException $e) {
+            $detail = $this->errorDetail($e->response->json(), $e->response->body(), $apiKey);
             throw new BrowGenerationException(
                 'zhipu_api_error',
-                '智谱大模型返回错误 HTTP '.$response->status().'：'.$detail
+                '智谱大模型返回错误 HTTP '.$e->response->status().'：'.$detail,
+                $e
             );
         }
 
-        $body = $response->json();
-        $content = data_get($body, 'choices.0.message.content');
+        $content = $response->text;
 
-        if (is_array($content)) {
-            $parts = [];
-            foreach ($content as $part) {
-                if (is_array($part)) {
-                    $parts[] = (string) ($part['text'] ?? '');
-                }
-            }
-            $content = implode('', $parts);
-        }
-
-        if (! is_string($content) || trim($content) === '') {
+        if (trim($content) === '') {
             throw new BrowGenerationException('zhipu_empty_response', '智谱大模型没有返回内容。');
         }
 

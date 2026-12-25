@@ -7,7 +7,7 @@
 > **产品形态：** iPhone 原生 iOS App  
 > **客户端技术：** Swift + SwiftUI  
 > **业务后端：** Laravel  
-> **AI 模型调用：** Laravel 直连智谱 GLM（原 Python AI 服务已移除）  
+> **AI 模型调用：** Laravel AI SDK 眉形设计助手调用智谱 GLM（原 Python AI 服务已移除）  
 > **文档用途：** 供产品、iOS、后端、AI、测试及部署团队直接执行  
 > **重要约束：** 本项目不是 Web App，不得以 WebView 套壳替代原生 iOS 客户端。
 

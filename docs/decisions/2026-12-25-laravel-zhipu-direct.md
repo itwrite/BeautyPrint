@@ -10,7 +10,7 @@
 
 - Python 服务此前并未做本地人脸/矢量算法，只返回 Mock 示意眉形；若再让它去调智谱，只是多一跳，仍消耗 token。
 - 用户确认采用 Laravel 直连；本地跑算法才值得保留独立 Python 服务。
-- 未引入 `laravel/ai`：当前工程为 Laravel 12，官方 AI SDK 面向 Laravel 13，且本场景需要自定义 vision 请求体与 `thinking: disabled`。
+- 当时未引入 `laravel/ai`，由 `ZhipuBrowGenerator` 用 Laravel HTTP 客户端直连智谱。此后已改为 Laravel AI SDK 助手，见 `docs/decisions/2026-12-25-laravel-ai-sdk-agent.md`。
 
 ## 影响
 
