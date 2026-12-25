@@ -15,7 +15,7 @@ Swift + SwiftUI。核心业务不得用 WebView 替代。
 本仓库开发机是 Linux，**没有 Swift / Xcode，无法在此编译或运行 iOS App**。  
 源码与 Xcode 工程已手写生成，**未在真机或模拟器验证**。
 
-最低 iOS 版本在任务书第 18 节仍为待确认项；工程文件暂写 `IPHONEOS_DEPLOYMENT_TARGET = 17.0`，**不是最终决策**。
+最低支持版本已确认为 **iOS 16.0**（`IPHONEOS_DEPLOYMENT_TARGET = 16.0`）。首批适配 iPhone 型号仍待确认。
 
 ## 打开工程
 
