@@ -4,7 +4,7 @@
 
 ## AI 眉形生成
 
-Queue Worker 执行 `SubmitAiTaskJob`：读取本地已存照片，先由 **眼睛定位助手** `BrowEyeLocateAgent` 定位双眼，再按眼位裁切左右眉区，最后由 **单眉轮廓助手** `BrowDesignAgent` 对每个裁切图调用智谱 Coding 接口（默认 `glm-5.3-flash`）返回毛发闭合轮廓；服务端把裁切坐标映射回整图 0–1 路径后写入 `ai_tasks`。最终轮廓一律来自模型，本地只做裁切与坐标映射。
+Queue Worker 执行 `SubmitAiTaskJob`：读取本地已存照片，先由 **人脸定位助手** `BrowFaceLocateAgent` 取正脸区域，再由 **眼睛定位助手** `BrowEyeLocateAgent` 定位双眼，按眼位裁切左右眉区，最后由 **单眉轮廓助手** `BrowDesignAgent` 对每个裁切图调用智谱 Coding 接口（默认 `glm-5.3-flash`）返回毛发闭合轮廓；服务端把裁切坐标映射回整图 0–1 路径后写入 `ai_tasks`。最终轮廓一律来自模型，本地只做裁切与坐标映射。
 
 环境变量（写在 gitignored 的 `.env`）：
 
