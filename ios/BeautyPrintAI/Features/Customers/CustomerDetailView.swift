@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 
+/// Kept for backend compatibility. Not part of the required product flow.
 struct CustomerDetailView: View {
     @EnvironmentObject private var environment: AppEnvironment
 
@@ -39,7 +40,7 @@ struct CustomerDetailView: View {
                     }
                     ForEach(photos) { photo in
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(photo.originalFilename ?? "照片 #\(photo.id)")
+                            Text(photo.originalFilename ?? "照片")
                             Text(photoMeta(photo))
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
@@ -58,7 +59,7 @@ struct CustomerDetailView: View {
                             }
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("本地草稿（未上传）")
-                                Text("\(draft.source) · \(draft.id.prefix(8))")
+                                Text(draft.source)
                                     .font(.footnote)
                                     .foregroundStyle(.secondary)
                             }
@@ -72,18 +73,18 @@ struct CustomerDetailView: View {
                     .disabled(uploadingPhoto)
                 }
 
-                Section("历史设计") {
+                Section("历史方案") {
                     let designs = customer.designs ?? []
                     if designs.isEmpty {
-                        Text("还没有设计").foregroundStyle(.secondary)
+                        Text("还没有方案").foregroundStyle(.secondary)
                     } else {
                         ForEach(designs) { design in
                             NavigationLink {
-                                DesignDetailView(designId: design.id)
+                                DesignPreviewView(designId: design.id)
                             } label: {
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(design.title?.isEmpty == false ? design.title! : "未命名设计")
-                                    Text(design.status)
+                                    Text(design.displayTitle)
+                                    Text(design.statusLabel)
                                         .font(.footnote)
                                         .foregroundStyle(.secondary)
                                 }
@@ -142,7 +143,7 @@ struct CustomerDetailView: View {
     private func photoMeta(_ photo: PhotoDTO) -> String {
         let w = photo.widthPx.map(String.init) ?? "?"
         let h = photo.heightPx.map(String.init) ?? "?"
-        return "\(w)×\(h) · id \(photo.id)"
+        return "\(w)×\(h)"
     }
 
     private func refreshLocalDrafts() {
@@ -169,7 +170,7 @@ struct CustomerDetailView: View {
         refreshLocalDrafts()
         do {
             let useCase = CatalogUseCase(api: environment.apiClient)
-            let photo = try await useCase.uploadPhoto(customerId: customerId, jpegData: captured.jpegData)
+            let photo = try await useCase.uploadPhoto(jpegData: captured.jpegData, customerId: customerId)
             LocalPhotoDraftStore.markUploaded(id: captured.draft.id, photoId: photo.id)
             await load()
         } catch {

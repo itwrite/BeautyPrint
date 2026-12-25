@@ -1,6 +1,6 @@
 import Foundation
 
-/// Home / customer / design list helpers. Calls Laravel only.
+/// Home / design helpers. Calls Laravel only.
 @MainActor
 final class CatalogUseCase {
     private let api: APIClient
@@ -46,20 +46,31 @@ final class CatalogUseCase {
         return try await api.getJSON("designs", query: params)
     }
 
-    func getDesign(id: Int) async throws -> DesignDTO {
+    func getDesign(id: Int) async throws -> DesignDetailDTO {
         try await api.getJSON("designs/\(id)")
     }
 
-    func uploadPhoto(customerId: Int, jpegData: Data) async throws -> PhotoDTO {
-        try await api.uploadPhoto("customers/\(customerId)/photos", imageData: jpegData)
+    /// Upload a photo without selecting a customer.
+    func uploadPhoto(jpegData: Data, customerId: Int? = nil) async throws -> PhotoDTO {
+        if let customerId {
+            return try await api.uploadPhoto("customers/\(customerId)/photos", imageData: jpegData)
+        }
+        return try await api.uploadPhoto("photos", imageData: jpegData)
     }
 
-    func createDesign(customerId: Int, photoId: Int, title: String) async throws -> DesignDTO {
-        try await api.postJSON("designs", body: [
-            "customer_id": customerId,
+    func downloadPhoto(id: Int) async throws -> Data {
+        try await api.downloadData("photos/\(id)")
+    }
+
+    func createDesign(photoId: Int, title: String, customerId: Int? = nil) async throws -> DesignDTO {
+        var body: [String: Any] = [
             "customer_photo_id": photoId,
             "title": title,
-        ])
+        ]
+        if let customerId {
+            body["customer_id"] = customerId
+        }
+        return try await api.postJSON("designs", body: body)
     }
 
     func startAiGenerate(designId: Int, idempotencyKey: String) async throws -> AiTaskDTO {

@@ -34,17 +34,9 @@ class DesignController extends Controller
             $query->where('customer_id', $data['customer_id']);
         }
 
-        $designs = $query->limit($limit)->get()->map(fn (Design $design) => [
-            'id' => $design->id,
-            'customer_id' => $design->customer_id,
-            'customer_photo_id' => $design->customer_photo_id,
-            'customer_name' => $design->customer?->name,
-            'title' => $design->title,
-            'status' => $design->status,
-            'current_revision' => $design->current_revision,
-            'created_at' => optional($design->created_at)?->toIso8601String(),
-            'updated_at' => optional($design->updated_at)?->toIso8601String(),
-        ]);
+        $designs = $query->limit($limit)->get()->map(
+            fn (Design $design) => $this->designResource($design, includeLatestAi: false)
+        );
 
         return $this->ok($designs);
     }
@@ -52,33 +44,42 @@ class DesignController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'customer_id' => ['required', 'integer'],
+            'customer_id' => ['nullable', 'integer'],
             'customer_photo_id' => ['required', 'integer'],
             'title' => ['nullable', 'string', 'max:120'],
         ]);
 
-        $customer = Customer::query()
-            ->where('user_id', $request->user()->id)
-            ->whereKey($data['customer_id'])
-            ->firstOrFail();
-
         $photo = CustomerPhoto::query()
             ->where('user_id', $request->user()->id)
-            ->where('customer_id', $customer->id)
             ->whereKey($data['customer_photo_id'])
             ->firstOrFail();
 
+        $customerId = null;
+        if (! empty($data['customer_id'])) {
+            $customer = Customer::query()
+                ->where('user_id', $request->user()->id)
+                ->whereKey($data['customer_id'])
+                ->firstOrFail();
+            $customerId = $customer->id;
+
+            if ($photo->customer_id !== null && (int) $photo->customer_id !== (int) $customerId) {
+                return $this->fail('photo_customer_mismatch', 'Photo does not belong to the given customer.', 422);
+            }
+        } elseif ($photo->customer_id !== null) {
+            $customerId = $photo->customer_id;
+        }
+
         $design = Design::query()->create([
             'user_id' => $request->user()->id,
-            'customer_id' => $customer->id,
+            'customer_id' => $customerId,
             'customer_photo_id' => $photo->id,
-            'title' => $data['title'] ?? 'Untitled design',
+            'title' => $data['title'] ?? '未命名方案',
             'status' => 'draft',
             'current_revision' => 1,
             'design_document' => [
                 'schema_version' => '1.0',
                 'design_id' => null,
-                'customer_id' => (string) $customer->id,
+                'customer_id' => $customerId !== null ? (string) $customerId : null,
                 'source_image' => [
                     'asset_id' => (string) $photo->id,
                     'width_px' => $photo->width_px,
@@ -98,14 +99,18 @@ class DesignController extends Controller
         $design->design_document = $doc;
         $design->save();
 
-        return $this->ok($design, 201);
+        $design->load('customer:id,name');
+
+        return $this->ok($this->designResource($design, includeLatestAi: false), 201);
     }
 
     public function show(Request $request, Design $design)
     {
         abort_unless($design->user_id === $request->user()->id, 404);
 
-        return $this->ok($design);
+        $design->load('customer:id,name');
+
+        return $this->ok($this->designResource($design, includeLatestAi: true));
     }
 
     public function aiGenerate(Request $request, Design $design)
@@ -147,6 +152,32 @@ class DesignController extends Controller
         SubmitAiTaskJob::dispatch($task->id);
 
         return $this->ok($this->taskResource($task), 202);
+    }
+
+    private function designResource(Design $design, bool $includeLatestAi = false): array
+    {
+        $payload = [
+            'id' => $design->id,
+            'customer_id' => $design->customer_id,
+            'customer_photo_id' => $design->customer_photo_id,
+            'customer_name' => $design->customer?->name,
+            'title' => $design->title,
+            'status' => $design->status,
+            'current_revision' => $design->current_revision,
+            'created_at' => optional($design->created_at)?->toIso8601String(),
+            'updated_at' => optional($design->updated_at)?->toIso8601String(),
+        ];
+
+        if ($includeLatestAi) {
+            $latest = AiTask::query()
+                ->where('design_id', $design->id)
+                ->where('status', AiTask::STATUS_SUCCEEDED)
+                ->orderByDesc('id')
+                ->first();
+            $payload['latest_ai_result'] = $latest?->result_payload;
+        }
+
+        return $payload;
     }
 
     private function taskResource(AiTask $task): array

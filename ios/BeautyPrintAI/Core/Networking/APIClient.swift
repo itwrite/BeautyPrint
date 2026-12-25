@@ -7,9 +7,18 @@ enum APIError: Error, LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .invalidResponse: return "Invalid response"
-        case .server(_, let message): return message
-        case .http(let code): return "HTTP \(code)"
+        case .invalidResponse:
+            return "服务器返回了无法识别的内容，请检查接口地址。"
+        case .server(_, let message):
+            return message
+        case .http(let code):
+            if code == 401 {
+                return "登录已失效，请重新登录。"
+            }
+            if code == 404 {
+                return "找不到对应内容。"
+            }
+            return "网络请求失败（(code)）。"
         }
     }
 }
@@ -91,6 +100,20 @@ final class APIClient: @unchecked Sendable {
         body.append("\r\n--\(boundary)--\r\n".data(using: .utf8)!)
         request.httpBody = body
         return try await send(request)
+    }
+
+    /// Downloads raw bytes (for photo preview). Not wrapped in the JSON envelope.
+    func downloadData(_ path: String) async throws -> Data {
+        let request = try makeRequest(path: path, method: "GET", authorized: true)
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw APIError.invalidResponse }
+        guard (200..<300).contains(http.statusCode) else {
+            if let failure = try? JSONDecoder().decode(APIFailure.self, from: data) {
+                throw APIError.server(code: failure.code, message: failure.message)
+            }
+            throw APIError.http(http.statusCode)
+        }
+        return data
     }
 
     private func makeRequest(path: String, method: String, authorized: Bool, query: [String: String] = [:]) throws -> URLRequest {

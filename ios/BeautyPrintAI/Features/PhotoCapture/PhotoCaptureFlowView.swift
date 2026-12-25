@@ -2,8 +2,8 @@ import SwiftUI
 import PhotosUI
 import UIKit
 
-/// Phase-1 capture flow: source → camera/import → crop/rotate → check → confirm.
-/// Does not run face landmark / quality scoring (spec §18.3 undecided).
+/// Capture flow: source → camera/import → crop/rotate → check → confirm.
+/// Face landmark / auto quality scoring are not claimed (spec undecided).
 struct PhotoCaptureFlowView: View {
     var customerId: Int? = nil
     var onCancel: () -> Void
@@ -32,7 +32,7 @@ struct PhotoCaptureFlowView: View {
                         errorText: errorText,
                         onCamera: {
                             guard consentConfirmed else {
-                                errorText = "请先确认已取得客户拍照授权。"
+                                errorText = "请先确认已获得拍照授权。"
                                 return
                             }
                             errorText = nil
@@ -40,7 +40,7 @@ struct PhotoCaptureFlowView: View {
                         },
                         onLibrary: {
                             guard consentConfirmed else {
-                                errorText = "请先确认已取得客户拍照授权。"
+                                errorText = "请先确认已获得拍照授权。"
                                 return
                             }
                             errorText = nil
@@ -94,10 +94,10 @@ struct PhotoCaptureFlowView: View {
 
     private func title(for step: Step) -> String {
         switch step {
-        case .source: return "照片采集"
+        case .source: return "添加照片"
         case .camera: return "拍照"
         case .crop: return "裁切与旋转"
-        case .check: return "照片检查"
+        case .check: return "确认照片"
         }
     }
 
@@ -123,7 +123,7 @@ struct PhotoCaptureFlowView: View {
 
     private func finish(image: UIImage, source: String) {
         guard let jpeg = ImageProcessing.normalizedJPEG(from: image) else {
-            errorText = "无法生成上传用 JPEG。"
+            errorText = "无法生成可用的照片文件。"
             return
         }
         do {

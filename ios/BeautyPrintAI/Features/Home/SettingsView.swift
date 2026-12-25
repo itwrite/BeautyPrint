@@ -9,22 +9,17 @@ struct SettingsView: View {
             Form {
                 APIAddressEditor()
 
-                Section("开发验证") {
-                    NavigationLink {
-                        MinimalLoopView()
-                    } label: {
-                        Text("最小闭环 Loop")
-                    }
-                    Text("Loop 只用于验证上传与 AI 任务链路，不是产品首页。")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-
                 Section {
                     Button("退出登录", role: .destructive) {
                         environment.authStore.clear()
                         dismiss()
                     }
+                }
+
+                Section("说明") {
+                    Text("主流程是拍照或导入 → 预览眉形 → 需要时打印。客户档案不是必经步骤。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
             }
             .navigationTitle("设置")

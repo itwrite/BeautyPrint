@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CustomerController;
 use App\Http\Controllers\Api\CustomerPhotoController;
 use App\Http\Controllers\Api\DesignController;
+use App\Http\Controllers\Api\PhotoController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -19,6 +20,10 @@ Route::prefix('v1')->group(function () {
         Route::get('/customers/{customer}', [CustomerController::class, 'show']);
         Route::patch('/customers/{customer}', [CustomerController::class, 'update']);
         Route::post('/customers/{customer}/photos', [CustomerPhotoController::class, 'store']);
+
+        // Photos without requiring a customer archive step.
+        Route::post('/photos', [PhotoController::class, 'store']);
+        Route::get('/photos/{photo}', [PhotoController::class, 'show']);
 
         Route::get('/designs', [DesignController::class, 'index']);
         Route::post('/designs', [DesignController::class, 'store']);

@@ -64,7 +64,7 @@ struct PhotoDTO: Decodable, Identifiable, Hashable {
 
 struct DesignDTO: Decodable, Identifiable, Hashable {
     let id: Int
-    let customerId: Int
+    let customerId: Int?
     let customerPhotoId: Int?
     let customerName: String?
     let title: String?
@@ -83,6 +83,51 @@ struct DesignDTO: Decodable, Identifiable, Hashable {
         case currentRevision = "current_revision"
         case createdAt = "created_at"
         case updatedAt = "updated_at"
+    }
+
+    var displayTitle: String {
+        let trimmed = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return trimmed.isEmpty ? "未命名方案" : trimmed
+    }
+
+    var statusLabel: String {
+        switch status {
+        case "draft": return "草稿"
+        case "ready": return "已完成"
+        case "archived": return "已归档"
+        default: return status
+        }
+    }
+}
+
+struct DesignDetailDTO: Decodable, Identifiable {
+    let id: Int
+    let customerId: Int?
+    let customerPhotoId: Int?
+    let customerName: String?
+    let title: String?
+    let status: String
+    let currentRevision: Int?
+    let createdAt: String?
+    let updatedAt: String?
+    let latestAiResult: AiTaskResultDTO?
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case customerId = "customer_id"
+        case customerPhotoId = "customer_photo_id"
+        case customerName = "customer_name"
+        case title
+        case status
+        case currentRevision = "current_revision"
+        case createdAt = "created_at"
+        case updatedAt = "updated_at"
+        case latestAiResult = "latest_ai_result"
+    }
+
+    var displayTitle: String {
+        let trimmed = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return trimmed.isEmpty ? "未命名方案" : trimmed
     }
 }
 
@@ -108,7 +153,7 @@ struct AiTaskDTO: Decodable, Identifiable {
     }
 }
 
-struct AiTaskResultDTO: Decodable {
+struct AiTaskResultDTO: Decodable, Hashable {
     let provider: String?
     let isMock: Bool?
     let modelVersion: String?
@@ -124,10 +169,18 @@ struct AiTaskResultDTO: Decodable {
         case leftBrowPath = "left_brow_path"
         case rightBrowPath = "right_brow_path"
     }
+
+    var isDemonstration: Bool {
+        isMock == true
+    }
 }
 
-struct PathCommandDTO: Decodable {
+struct PathCommandDTO: Decodable, Hashable {
     let cmd: String?
     let x: Double?
     let y: Double?
+    let x1: Double?
+    let y1: Double?
+    let x2: Double?
+    let y2: Double?
 }

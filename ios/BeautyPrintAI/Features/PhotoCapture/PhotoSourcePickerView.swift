@@ -11,8 +11,8 @@ struct PhotoSourcePickerView: View {
             Section {
                 Toggle(isOn: $consentConfirmed) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("已取得客户拍照授权")
-                        Text("采集前须由纹绣师确认客户同意拍摄或使用其照片。")
+                        Text("已确认拍照授权")
+                        Text("开始前请确认本人同意拍摄或使用这张照片。")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
@@ -42,7 +42,7 @@ struct PhotoSourcePickerView: View {
             }
 
             Section {
-                Text("相机权限被拒绝时，仍可使用相册导入。人脸关键点与自动质量评分尚未接入。")
+                Text("相机权限被拒绝时，仍可使用相册导入。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

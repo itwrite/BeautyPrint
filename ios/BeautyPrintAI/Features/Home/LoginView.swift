@@ -8,14 +8,14 @@ struct APIAddressEditor: View {
 
     var body: some View {
         Section("接口地址") {
-            TextField("http://127.0.0.1:8000", text: $draft)
+            TextField("http://127.0.0.1:8010", text: $draft)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .keyboardType(.URL)
             Text("当前使用：\(environment.apiBaseURLString)")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-            Text("模拟器用 127.0.0.1。真机请填这台 Mac 的局域网 IP。只填主机和端口时，会自动补上 /api/v1。")
+            Text("模拟器用本机地址。真机请填这台 Mac 的局域网 IP。只填主机和端口时，会自动补上 /api/v1。")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             Button("保存接口地址") {
@@ -56,8 +56,13 @@ struct LoginView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    Text("登录后即可拍照预览眉形，需要时再打印。")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
                 APIAddressEditor()
-                Section("登录") {
+                Section("账号") {
                     TextField("邮箱", text: $email)
                         .textInputAutocapitalization(.never)
                         .keyboardType(.emailAddress)
@@ -71,7 +76,7 @@ struct LoginView: View {
                 }
                 .disabled(busy)
             }
-            .navigationTitle("BeautyPrint AI")
+            .navigationTitle("BeautyPrint")
         }
     }
 
