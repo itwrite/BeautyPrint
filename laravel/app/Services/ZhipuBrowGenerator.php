@@ -102,27 +102,18 @@ class ZhipuBrowGenerator
     {
         $description = self::TEMPLATE_DESCRIPTIONS[$templateId]
             ?? "按模板 {$templateId} 的风格设计。";
-        $sizeNote = ($width && $height) ? "图片尺寸为 {$width}x{$height} 像素。" : '';
+        $sizeNote = ($width && $height) ? "图片 {$width}x{$height}。" : '';
 
         return
-            '你是一名专业纹绣眉形设计师。请观察这张顾客正面照片，为顾客设计眉形，'
-            .'并给出左右眉毛的轮廓路径。'."\n"
-            ."用户选择的眉形模板 template_id = {$templateId}。{$description}\n"
-            .'设计风格 style = natural。左右眉形应尽量对称。'."\n"
-            ."{$sizeNote}\n"
-            .'坐标要求：使用归一化坐标，x 和 y 都在 0 到 1 之间，保留 3 到 4 位小数；'
-            .'x 是相对图片宽度的比例，从左到右增大；y 是相对图片高度的比例，从上到下增大。'
-            .'left_brow_path 指图片左侧的那条眉毛，right_brow_path 指图片右侧的那条眉毛。'."\n"
-            .'路径格式：每条路径是一个命令数组，第一个命令必须是 '
-            .'{"cmd":"M","x":...,"y":...}（眉头起点），之后用若干 '
-            .'{"cmd":"C","x1":...,"y1":...,"x2":...,"y2":...,"x":...,"y":...} 三次贝塞尔曲线'
-            .'沿眉毛上缘描到眉尾，再沿下缘回到眉头，形成闭合的眉毛轮廓；必要时可以用 '
-            .'{"cmd":"L","x":...,"y":...} 直线。每条路径建议 3 到 8 段曲线。'
-            .'轮廓必须贴合照片中顾客眉毛的实际位置。'."\n"
-            .'只输出一个 JSON 对象，不要输出任何解释文字，不要使用 Markdown 代码块。格式如下：'."\n"
-            .'{"left_brow_path":[{"cmd":"M","x":0.0,"y":0.0},{"cmd":"C","x1":0.0,"y1":0.0,"x2":0.0,"y2":0.0,"x":0.0,"y":0.0}],'
-            .'"right_brow_path":[{"cmd":"M","x":0.0,"y":0.0},{"cmd":"C","x1":0.0,"y1":0.0,"x2":0.0,"y2":0.0,"x":0.0,"y":0.0}],'
-            .'"confidence":null}';
+            '你是纹绣眉形设计师。根据顾客正面照片，按模板设计左右眉轮廓。'."\n"
+            ."template_id={$templateId}。{$description} {$sizeNote}\n"
+            .'要求：左右尽量对称；路径贴合照片中眉毛位置；坐标为相对宽高的 0..1 小数。'."\n"
+            .'left_brow_path=画面左侧眉毛，right_brow_path=画面右侧眉毛。'."\n"
+            .'每条路径：第一个命令 {"cmd":"M","x":..,"y":..}，随后 2 到 8 个 '
+            .'{"cmd":"C","x1":..,"y1":..,"x2":..,"y2":..,"x":..,"y":..} 或 {"cmd":"L","x":..,"y":..}，'
+            .'沿上缘到眉尾再沿下缘回到眉头，形成闭合轮廓。'."\n"
+            .'只输出一个 JSON 对象，禁止解释、禁止 Markdown。字段：'
+            .'left_brow_path、right_brow_path、confidence(null)。';
     }
 
     private function callZhipu(string $apiKey, string $bytes, string $mime, string $prompt): string
@@ -145,7 +136,7 @@ class ZhipuBrowGenerator
                 ],
             ],
             'thinking' => ['type' => 'disabled'],
-            'temperature' => 0.2,
+            'temperature' => 0.1,
             'max_tokens' => (int) config('beautyprint.zhipu_max_tokens', 4096),
         ];
 
@@ -218,6 +209,7 @@ class ZhipuBrowGenerator
     private function extractJson(string $content): array
     {
         $text = trim($content);
+        $text = preg_replace('/^\xEF\xBB\xBF/', '', $text) ?? $text;
         $fence = chr(96).chr(96).chr(96);
         if (preg_match('/'.preg_quote($fence, '/').'(?:json)?\s*(.*?)'.preg_quote($fence, '/').'/is', $text, $m)) {
             $text = trim($m[1]);
@@ -230,14 +222,44 @@ class ZhipuBrowGenerator
             $candidates[] = substr($text, $start, $end - $start + 1);
         }
 
-        foreach ($candidates as $candidate) {
-            $parsed = json_decode($candidate, true);
-            if (is_array($parsed)) {
-                return $parsed;
+        $length = strlen($text);
+        for ($i = 0; $i < $length; $i++) {
+            if ($text[$i] !== '{') {
+                continue;
+            }
+            $depth = 0;
+            for ($j = $i; $j < $length; $j++) {
+                $ch = $text[$j];
+                if ($ch === '{') {
+                    $depth++;
+                } elseif ($ch === '}') {
+                    $depth--;
+                    if ($depth === 0) {
+                        $candidates[] = substr($text, $i, $j - $i + 1);
+                        break;
+                    }
+                }
             }
         }
 
-        throw new BrowGenerationException('model_output_not_json', '大模型返回的内容不是有效的 JSON，无法得到眉形路径。');
+        foreach ($candidates as $candidate) {
+            $parsed = json_decode($candidate, true);
+            if (is_array($parsed) && (isset($parsed['left_brow_path']) || isset($parsed['right_brow_path']))) {
+                return $parsed;
+            }
+            if (is_array($parsed) && array_is_list($parsed) && isset($parsed[0]) && is_array($parsed[0])) {
+                $first = $parsed[0];
+                if (isset($first['left_brow_path']) || isset($first['right_brow_path'])) {
+                    return $first;
+                }
+            }
+        }
+
+        $excerpt = mb_substr(preg_replace('/\s+/u', ' ', $text) ?? $text, 0, 160);
+        throw new BrowGenerationException(
+            'model_output_not_json',
+            '大模型返回的内容不是有效的 JSON，无法得到眉形路径。片段：'.$excerpt
+        );
     }
 
     /** @return list<array<string, mixed>> */
