@@ -7,6 +7,7 @@ struct MinimalLoopView: View {
     @State private var busy = false
     @State private var pickerItem: PhotosPickerItem?
     @State private var selectedImageData: Data?
+    @State private var showServerSettings = false
 
     var body: some View {
         NavigationStack {
@@ -48,6 +49,28 @@ struct MinimalLoopView: View {
             }
             .padding()
             .navigationTitle("Loop")
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("接口地址") {
+                        showServerSettings = true
+                    }
+                }
+            }
+            .sheet(isPresented: $showServerSettings) {
+                NavigationStack {
+                    Form {
+                        APIAddressEditor()
+                    }
+                    .navigationTitle("接口地址")
+                    .toolbar {
+                        ToolbarItem(placement: .navigationBarTrailing) {
+                            Button("完成") {
+                                showServerSettings = false
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 

@@ -25,7 +25,7 @@ Swift + SwiftUI。核心业务不得用 WebView 替代。
 open ios/BeautyPrintAI.xcodeproj
 ```
 
-默认 API：`http://127.0.0.1:8000/api/v1`（需本机已启动 Laravel；模拟器访问宿主机请按网络环境调整）。
+默认 API：`http://127.0.0.1:8000/api/v1`。登录页和登录后右上角的「接口地址」可以修改并保存。模拟器使用 `127.0.0.1`，真机使用 Mac 的局域网 IP。端口变化时改这里即可。
 
 ## 最小闭环 UI
 

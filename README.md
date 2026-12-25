@@ -27,6 +27,15 @@
 ./scripts/e2e-minimal-loop.sh
 ```
 
+端口被占用时可以改：
+
+```bash
+LARAVEL_PORT=8010 AI_PORT=8091 ./scripts/run-local.sh
+LARAVEL_PORT=8010 AI_PORT=8091 ./scripts/e2e-minimal-loop.sh
+```
+
+iOS App 的登录页，以及登录后右上角的「接口地址」，可以改 Laravel 地址并保存。模拟器填 `http://127.0.0.1:<端口>`，真机填 Mac 的局域网 IP 和端口。
+
 本地默认使用 **SQLite**，不依赖本机 MySQL / Docker / Redis。
 
 Demo 账号：`demo@beautyprint.local` / `password`

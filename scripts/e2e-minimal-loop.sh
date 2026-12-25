@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-API="http://127.0.0.1:8000/api/v1"
+LARAVEL_PORT="${LARAVEL_PORT:-8000}"
+AI_PORT="${AI_PORT:-8090}"
+API="http://127.0.0.1:${LARAVEL_PORT}/api/v1"
 IMG="$ROOT/.run/sample-face.jpg"
 
 mkdir -p "$ROOT/.run"
@@ -15,9 +17,9 @@ Path("/workspace/beautyprint/BeautyPrint/.run/sample-face.jpg").write_bytes(jpeg
 PY
 
 echo "== health =="
-curl -fsS "http://127.0.0.1:8000/up" >/dev/null
-curl -fsS "http://127.0.0.1:8090/healthz" >/dev/null
-curl -fsS "http://127.0.0.1:8090/readyz" | tee "$ROOT/.run/readyz.json"
+curl -fsS "http://127.0.0.1:${LARAVEL_PORT}/up" >/dev/null
+curl -fsS "http://127.0.0.1:${AI_PORT}/healthz" >/dev/null
+curl -fsS "http://127.0.0.1:${AI_PORT}/readyz" | tee "$ROOT/.run/readyz.json"
 echo
 
 echo "== login =="

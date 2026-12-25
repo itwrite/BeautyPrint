@@ -23,15 +23,40 @@ struct APIFailure: Decodable {
     let message: String
 }
 
+private final class BaseURLBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var url: URL
+
+    init(_ url: URL) {
+        self.url = url
+    }
+
+    func get() -> URL {
+        lock.lock()
+        defer { lock.unlock() }
+        return url
+    }
+
+    func set(_ url: URL) {
+        lock.lock()
+        self.url = url
+        lock.unlock()
+    }
+}
+
 final class APIClient: @unchecked Sendable {
-    private let baseURL: URL
+    private let baseURLBox: BaseURLBox
     private let session: URLSession
     private let tokenProvider: @Sendable () -> String?
 
     init(baseURL: URL, tokenProvider: @escaping @Sendable () -> String?, session: URLSession = .shared) {
-        self.baseURL = baseURL
+        self.baseURLBox = BaseURLBox(baseURL)
         self.tokenProvider = tokenProvider
         self.session = session
+    }
+
+    func updateBaseURL(_ url: URL) {
+        baseURLBox.set(url)
     }
 
     func postJSON<T: Decodable>(_ path: String, body: [String: Any], authorized: Bool = true) async throws -> T {
@@ -63,7 +88,7 @@ final class APIClient: @unchecked Sendable {
 
     private func makeRequest(path: String, method: String, authorized: Bool) throws -> URLRequest {
         let trimmed = path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        let url = baseURL.appendingPathComponent(trimmed)
+        let url = baseURLBox.get().appendingPathComponent(trimmed)
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
