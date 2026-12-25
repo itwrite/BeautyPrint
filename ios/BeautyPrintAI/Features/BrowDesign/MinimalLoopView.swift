@@ -20,7 +20,7 @@ struct MinimalLoopView: View {
                 PhotosPicker(selection: $pickerItem, matching: .images) {
                     Label(selectedImageData == nil ? "Pick a photo" : "Photo selected", systemImage: "photo")
                 }
-                .onChange(of: pickerItem) { _, item in
+                .onChange(of: pickerItem) { item in
                     Task {
                         if let item, let data = try? await item.loadTransferable(type: Data.self) {
                             selectedImageData = data
